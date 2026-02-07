@@ -62,9 +62,9 @@ _ => 300,
 }
 }
 fn random_velocity() -> i32 {
-let vels = [1, 2, 2]; // Slower speeds to reduce collisions
-let idx = rand::thread_rng().gen_range(0..3);
-vels[idx]
+    let vels = [2, 3, 4];
+    let idx = rand::thread_rng().gen_range(0..3);
+    vels[idx]
 }
 fn lane_x_for_approach(approach: char, lane: usize) -> i32 {
 let lane_w = 100 / 6;
@@ -249,7 +249,7 @@ return false;
 true
 }
 */
-const MAX_VEHICLES: usize = 6;
+const MAX_VEHICLES: usize = 12;
 pub fn handle_events(event: Event, vehicles: &mut Vec<Vehicle>) -> bool {
 match event {
 Event::Quit { .. }

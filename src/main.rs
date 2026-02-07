@@ -27,7 +27,7 @@ let font = ttf_context
     .load_font("src/assets/font.ttf", 24)
     .or_else(|_| ttf_context.load_font("assets/font.ttf", 24))
     .or_else(|_| ttf_context.load_font("font.ttf", 24))
-    .ok();
+    .expect("Failed to load font");
 
 'stats: loop {
     canvas.set_draw_color(Color::RGB(30, 30, 30));
@@ -68,22 +68,20 @@ let font = ttf_context
         format!("Press Esc or close window to exit."),
     ];
 
-    if let Some(font) = &font {
-        let mut y = 60;
-        for line in &stats {
-            let surface = font
-                .render(line)
-                .blended(Color::RGB(255, 255, 255))
-                .unwrap();
-            let texture_creator = canvas.texture_creator();
-            let texture = texture_creator
-                .create_texture_from_surface(&surface)
-                .unwrap();
-            let TextureQuery { width, height, .. } = texture.query();
-            let target = Rect::new(60, y, width, height);
-            canvas.copy(&texture, None, Some(target)).ok();
-            y += 40;
-        }
+    let mut y = 60;
+    for line in &stats {
+        let surface = font
+            .render(line)
+            .blended(Color::RGB(255, 255, 255))
+            .unwrap();
+        let texture_creator = canvas.texture_creator();
+        let texture = texture_creator
+            .create_texture_from_surface(&surface)
+            .unwrap();
+        let TextureQuery { width, height, .. } = texture.query();
+        let target = Rect::new(60, y, width, height);
+        canvas.copy(&texture, None, Some(target)).ok();
+        y += 40;
     }
     canvas.present();
 
@@ -151,7 +149,7 @@ let ttf_context = sdl2::ttf::init().expect("Failed to init TTF context");
 let font = ttf_context
     .load_font("src/assets/font.ttf", 12)
     .or_else(|_| ttf_context.load_font("assets/font.ttf", 12))
-    .ok();
+    .expect("Failed to load font");
 
 println!("=== CONTROLS ===");
 println!("Arrow Keys: Spawn vehicles from specific directions");
@@ -208,7 +206,7 @@ let mut frame_start = std::time::Instant::now();
         break 'running;
     }
 
-    if random_spawn_enabled() && last_spawn.elapsed() > std::time::Duration::from_millis(800){
+    if random_spawn_enabled() && last_spawn.elapsed() > std::time::Duration::from_millis(500){
         let approaches = ['n', 's', 'e', 'w'];
         let mut rng = rand::thread_rng();
         let idx = rng.gen_range(0..4);
@@ -221,7 +219,7 @@ let mut frame_start = std::time::Instant::now();
 
     render::render_intersection_with_landscape(
         &mut canvas,
-        font.as_ref(),
+        Some(&font),
         bush_texture.as_ref(),
         bush_texture.as_ref(),
     );
@@ -233,7 +231,6 @@ let mut frame_start = std::time::Instant::now();
     for (index, vehicle) in vehicles.iter_mut().enumerate() {
         vehicle.move_vehicle();
 
-        
         let currently_in_intersection = is_in_intersection(vehicle);
 
         
