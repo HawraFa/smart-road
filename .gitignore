@@ -1,0 +1,28 @@
+# Rust build output
+/target/
+/vcpkg/
+/.cargo/
+
+# Cargo lock (optional for binaries)
+Cargo.lock
+
+# IDE / editor files
+.vscode/
+.idea/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# SDL runtime DLLs (Windows)
+SDL2.dll
+SDL2_image.dll
+SDL2_ttf.dll
+SDL2_gfx.dll
+
+# Temporary files
+*.tmp

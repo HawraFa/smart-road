@@ -1,1 +1,0 @@
-C:\Users\khayr\smart-road\target\debug\smart-road.exe: C:\Users\khayr\smart-road\src\events.rs C:\Users\khayr\smart-road\src\intersection.rs C:\Users\khayr\smart-road\src\main.rs C:\Users\khayr\smart-road\src\render.rs C:\Users\khayr\smart-road\src\stats.rs C:\Users\khayr\smart-road\src\vehicle.rs
