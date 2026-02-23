@@ -1,4 +1,4 @@
 [target.x86_64-pc-windows-msvc]
 rustflags = [
-  "-Lnative=C:/Users/HP/smart-road/vcpkg/installed/x64-windows/lib"
+  "-Lnative=C:/Users/khayr/smart-road/vcpkg/installed/x64-windows/lib"
 ]

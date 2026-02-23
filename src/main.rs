@@ -14,6 +14,8 @@ use sdl2::render::TextureQuery;
 use sdl2::ttf::Sdl2TtfContext;
 use vehicle::{update_all_vehicles, Vehicle};
 static mut DEBUG_MODE: bool = false;
+static mut SPEED_MULTIPLIER: f32 = 1.0; // NEW: Speed control
+
 fn show_statistics_window(
     canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
     event_pump: &mut sdl2::EventPump,
@@ -156,6 +158,7 @@ fn main() {
     println!("Arrow Keys: Spawn vehicles from specific directions");
     println!("R: Toggle continuous random spawning");
     println!("D: Toggle debug visualization (safety circles)");
+    println!("S: Toggle speed multiplier");
     println!("ESC: Exit and show statistics");
     println!("================");
 
@@ -184,6 +187,22 @@ fn main() {
                     );
                 }
 
+                continue;
+            }
+
+            // NEW: Speed control with S key
+            if let sdl2::event::Event::KeyDown {
+                keycode: Some(sdl2::keyboard::Keycode::S),
+                ..
+            } = &event
+            {
+                unsafe {
+                    SPEED_MULTIPLIER = if SPEED_MULTIPLIER == 1.0 { 2.0 } else { 1.0 };
+                    println!(
+                        "Game speed: {}x",
+                        SPEED_MULTIPLIER
+                    );
+                }
                 continue;
             }
 
@@ -286,9 +305,14 @@ fn main() {
 
         let elapsed = frame_start.elapsed();
         let elapsed_ms = elapsed.as_millis() as u32;
-        if elapsed_ms < FRAME_DURATION {
-            let sleep_time = FRAME_DURATION - elapsed_ms;
-            std::thread::sleep(std::time::Duration::from_millis(sleep_time as u64));
+        
+        // Apply speed multiplier to frame timing
+        unsafe {
+            let adjusted_frame_duration = (FRAME_DURATION as f32 / SPEED_MULTIPLIER) as u32;
+            if elapsed_ms < adjusted_frame_duration {
+                let sleep_time = adjusted_frame_duration - elapsed_ms;
+                std::thread::sleep(std::time::Duration::from_millis(sleep_time as u64));
+            }
         }
     }
 }

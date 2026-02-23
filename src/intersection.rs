@@ -220,26 +220,38 @@ pub fn auto_adjust_velocity(
 }
 
 pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
-    let len = vehicles.len();
-    for v in vehicles.iter_mut() { v.is_in_collision = false; }
-    
-    let bboxes: Vec<AABB> = vehicles.iter().map(|v| get_vehicle_bbox(v)).collect();
-    
-    for i in 0..len {
-        if vehicles[i].state == VehicleState::Exited { continue; }
-        for j in i+1..len {
-            if vehicles[j].state == VehicleState::Exited { continue; }
-            
-            if bboxes[i].overlaps(&bboxes[j]) {
-                vehicles[i].is_in_collision = true;
-                vehicles[j].is_in_collision = true;
-            } else {
-                let sep = bboxes[i].separation(&bboxes[j]);
-                if sep < safety_distance {
+    for i in 0..vehicles.len() {
+        // Only count close calls if vehicle is IN the intersection
+        if !is_in_intersection(&vehicles[i]) {
+            continue;
+        }
+
+        for j in (i + 1)..vehicles.len() {
+            // Only count close calls if BOTH vehicles are IN the intersection
+            if !is_in_intersection(&vehicles[j]) {
+                continue;
+            }
+
+            let dx = (vehicles[i].x - vehicles[j].x) as f32;
+            let dy = (vehicles[i].y - vehicles[j].y) as f32;
+            let distance = (dx * dx + dy * dy).sqrt();
+
+            if distance < safety_distance as f32 && distance > 0.0 {
+                // Only count once per pair
+                if !vehicles[i].collision_partner_ids.contains(&j) {
                     vehicles[i].close_call_count += 1;
                     vehicles[j].close_call_count += 1;
-                    log_close_call(&vehicles[i], &vehicles[j], sep as f32);
+                    vehicles[i].collision_partner_ids.insert(j);
+                    vehicles[j].collision_partner_ids.insert(i);
                 }
+                vehicles[i].is_in_collision = true;
+                vehicles[j].is_in_collision = true;
+            } else if distance >= safety_distance as f32 {
+                // They've separated, remove from tracking
+                vehicles[i].collision_partner_ids.remove(&j);
+                vehicles[j].collision_partner_ids.remove(&i);
+                vehicles[i].is_in_collision = false;
+                vehicles[j].is_in_collision = false;
             }
         }
     }

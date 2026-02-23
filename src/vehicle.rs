@@ -17,6 +17,7 @@ pub struct Vehicle {
     pub crossing_duration: Option<std::time::Duration>,      
     pub close_call_count: u32,                               
     pub is_in_collision: bool, 
+    pub collision_partner_ids: std::collections::HashSet<usize>, // NEW: Track which vehicles we've already counted with
     pub inner_circle_radius: i32,
     pub in_intersection: bool,
     pub was_touching_previous: bool,  // Track if boxes were touching last frame
@@ -63,6 +64,7 @@ impl Vehicle {
                 crossing_duration: None,
                 close_call_count: 0,
                 is_in_collision: false,
+                collision_partner_ids: std::collections::HashSet::new(), // NEW
                 inner_circle_radius: 10,
                 in_intersection: false,
                 was_touching_previous: false,
