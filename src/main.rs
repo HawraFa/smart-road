@@ -14,7 +14,7 @@ use sdl2::render::TextureQuery;
 use sdl2::ttf::Sdl2TtfContext;
 use vehicle::{update_all_vehicles, Vehicle};
 static mut DEBUG_MODE: bool = false;
-static mut SPEED_MULTIPLIER: f32 = 1.0; // NEW: Speed control
+static mut SPEED_MULTIPLIER: f32 = 1.0;
 
 fn show_statistics_window(
     canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
@@ -55,7 +55,7 @@ fn show_statistics_window(
             .iter()
             .map(|v| v.close_call_count)
             .sum::<u32>()
-            / 2; // Divide by 2 because each close call is counted for both vehicles
+            / 2;
 
         let stats = [
             format!("=== Simulation Statistics ==="),
@@ -97,6 +97,7 @@ fn show_statistics_window(
         }
     }
 }
+
 fn main() {
     let sdl_context = sdl2::init().unwrap();
     let video_subsystem = sdl_context.video().unwrap();
@@ -116,7 +117,6 @@ fn main() {
     let texture_creator = canvas.texture_creator();
     let _image_context = sdl2::image::init(InitFlag::PNG).unwrap();
 
-    // Load textures using image::LoadTexture trait
     use sdl2::image::LoadTexture;
     let car_up_texture = texture_creator
         .load_texture("src/assets/car_up.png")
@@ -140,9 +140,19 @@ fn main() {
         .or_else(|_| texture_creator.load_texture("assets/bush.png"))
         .ok();
 
-    let castle_texture = texture_creator
-        .load_texture("src/assets/castle.png")
-        .or_else(|_| texture_creator.load_texture("assets/castle.png"))
+    let city_texture = texture_creator
+        .load_texture("src/assets/city.png")
+        .or_else(|_| texture_creator.load_texture("assets/city.png"))
+        .ok();
+
+    let city2_texture = texture_creator
+        .load_texture("src/assets/city2.png")
+        .or_else(|_| texture_creator.load_texture("assets/city2.png"))
+        .ok();
+
+    let green_land_texture = texture_creator
+        .load_texture("src/assets/green_land.png")
+        .or_else(|_| texture_creator.load_texture("assets/green_land.png"))
         .ok();
 
     let mut passed_vehicles: Vec<Vehicle> = Vec::new();
@@ -157,8 +167,8 @@ fn main() {
     println!("=== CONTROLS ===");
     println!("Arrow Keys: Spawn vehicles from specific directions");
     println!("R: Toggle continuous random spawning");
-    println!("D: Toggle debug visualization (safety circles)");
-    println!("S: Toggle speed multiplier");
+    println!("D: Toggle debug visualization");
+    println!("S: Toggle speed multiplier (1x / 2x)");
     println!("ESC: Exit and show statistics");
     println!("================");
 
@@ -186,11 +196,9 @@ fn main() {
                         if DEBUG_MODE { "ON" } else { "OFF" }
                     );
                 }
-
                 continue;
             }
 
-            // NEW: Speed control with S key
             if let sdl2::event::Event::KeyDown {
                 keycode: Some(sdl2::keyboard::Keycode::S),
                 ..
@@ -239,7 +247,8 @@ fn main() {
             Some(&font),
             bush_texture.as_ref(),
             bush_texture.as_ref(),
-            castle_texture.as_ref(),
+            city_texture.as_ref(),
+            city2_texture.as_ref(),
         );
 
         update_all_vehicles(&mut vehicles, safety_distance);
@@ -247,7 +256,7 @@ fn main() {
         for (index, vehicle) in vehicles.iter_mut().enumerate() {
             let currently_in_intersection = is_in_intersection(vehicle);
 
-            if !vehicle.in_intersection && currently_in_intersection {
+            if (!vehicle.in_intersection && currently_in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -257,7 +266,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = true;
-            } else if vehicle.in_intersection && !currently_in_intersection {
+            } else if (vehicle.in_intersection && !currently_in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -267,7 +276,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = false;
-            } else if vehicle.in_intersection {
+            } else if (vehicle.in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -289,7 +298,6 @@ fn main() {
         }
 
         unsafe {
-            // Pass DEBUG_MODE as the last parameter
             render_vehicles(
                 &mut canvas,
                 &vehicles,
@@ -297,7 +305,7 @@ fn main() {
                 &car_down_texture,
                 &car_left_texture,
                 &car_right_texture,
-                DEBUG_MODE, // This is the key change
+                DEBUG_MODE,
             );
         }
 
@@ -305,8 +313,7 @@ fn main() {
 
         let elapsed = frame_start.elapsed();
         let elapsed_ms = elapsed.as_millis() as u32;
-        
-        // Apply speed multiplier to frame timing
+
         unsafe {
             let adjusted_frame_duration = (FRAME_DURATION as f32 / SPEED_MULTIPLIER) as u32;
             if elapsed_ms < adjusted_frame_duration {

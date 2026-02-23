@@ -398,7 +398,8 @@ pub fn render_intersection_with_landscape(
     font: Option<&Font>,
     bush_texture: Option<&Texture>,
     _tree_texture: Option<&Texture>,
-    castle_texture: Option<&Texture>,
+    city_texture: Option<&Texture>,
+    city2_texture: Option<&Texture>,
 ) {
     // First render the basic intersection
     render_intersection(canvas, font);
@@ -410,16 +411,25 @@ pub fn render_intersection_with_landscape(
     canvas.fill_rect(Rect::new(0, 390, 310, 210)).unwrap();
     canvas.fill_rect(Rect::new(490, 390, 310, 210)).unwrap();
 
-    // Draw castle picture in each of the four corner areas (fills entire corner)
-    if let Some(castle_tex) = castle_texture {
-        // Top-left corner
-        let _ = canvas.copy(castle_tex, None, Rect::new(0, 0, 310, 210));
-        // Top-right corner
-        let _ = canvas.copy(castle_tex, None, Rect::new(490, 0, 310, 210));
-        // Bottom-left corner
-        let _ = canvas.copy(castle_tex, None, Rect::new(0, 390, 310, 210));
-        // Bottom-right corner
-        let _ = canvas.copy(castle_tex, None, Rect::new(490, 390, 310, 210));
+    // Draw city images in X pattern
+    // Top-left: city.png
+    if let Some(city_tex) = city_texture {
+        let _ = canvas.copy(city_tex, None, Rect::new(0, 0, 310, 210));
+    }
+    
+    // Top-right: city2.png
+    if let Some(city2_tex) = city2_texture {
+        let _ = canvas.copy(city2_tex, None, Rect::new(490, 0, 310, 210));
+    }
+    
+    // Bottom-left: city2.png
+    if let Some(city2_tex) = city2_texture {
+        let _ = canvas.copy(city2_tex, None, Rect::new(0, 390, 310, 210));
+    }
+    
+    // Bottom-right: city.png
+    if let Some(city_tex) = city_texture {
+        let _ = canvas.copy(city_tex, None, Rect::new(490, 390, 310, 210));
     }
 
     // If we don't have a bush texture, we're done
@@ -485,7 +495,8 @@ canvas: &mut Canvas<sdl2::video::Window>,
 font: Option<&Font>,
 flower_texture: &Texture,
 trees_texture: &Texture,
-castle_texture: Option<&Texture>,
+city_texture: Option<&Texture>,
+city2_texture: Option<&Texture>,
 ) {
-render_intersection_with_landscape(canvas, font, Some(flower_texture), Some(trees_texture), castle_texture);
+render_intersection_with_landscape(canvas, font, Some(flower_texture), Some(trees_texture), city_texture, city2_texture);
 }

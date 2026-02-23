@@ -1,4 +1,3 @@
-use crate::stats::log_close_call;
 use crate::vehicle::{Vehicle, VehicleState};
 use std::collections::HashSet; // FIX 1: Changed from HashMap to HashSet
 
@@ -236,22 +235,31 @@ pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
             let dy = (vehicles[i].y - vehicles[j].y) as f32;
             let distance = (dx * dx + dy * dy).sqrt();
 
-            if distance < safety_distance as f32 && distance > 0.0 {
-                // Only count once per pair
-                if !vehicles[i].collision_partner_ids.contains(&j) {
+            let is_violating = distance < safety_distance as f32 && distance > 0.0;
+
+            if is_violating {
+                // NEW: Only count if this pair hasn't been counted before
+                if !vehicles[i].close_call_partners.contains(&j) {
                     vehicles[i].close_call_count += 1;
                     vehicles[j].close_call_count += 1;
-                    vehicles[i].collision_partner_ids.insert(j);
-                    vehicles[j].collision_partner_ids.insert(i);
+                    vehicles[i].close_call_partners.insert(j);
+                    vehicles[j].close_call_partners.insert(i);
+                    
+                    // Debug output
+                    unsafe {
+                        if crate::DEBUG_MODE {
+                            println!("CLOSE CALL detected: Vehicle {}, {} at distance {:.2}", 
+                                vehicles[i].id, vehicles[j].id, distance);
+                        }
+                    }
                 }
                 vehicles[i].is_in_collision = true;
                 vehicles[j].is_in_collision = true;
-            } else if distance >= safety_distance as f32 {
-                // They've separated, remove from tracking
-                vehicles[i].collision_partner_ids.remove(&j);
-                vehicles[j].collision_partner_ids.remove(&i);
-                vehicles[i].is_in_collision = false;
-                vehicles[j].is_in_collision = false;
+            }
+            // Remove from close_call tracking when they separate with buffer
+            else if distance > (safety_distance + 10) as f32 {
+                vehicles[i].close_call_partners.remove(&j);
+                vehicles[j].close_call_partners.remove(&i);
             }
         }
     }
