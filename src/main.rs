@@ -256,7 +256,7 @@ fn main() {
         for (index, vehicle) in vehicles.iter_mut().enumerate() {
             let currently_in_intersection = is_in_intersection(vehicle);
 
-            if (!vehicle.in_intersection && currently_in_intersection) {
+            if !vehicle.in_intersection && currently_in_intersection {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -266,7 +266,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = true;
-            } else if (vehicle.in_intersection && !currently_in_intersection) {
+            } else if vehicle.in_intersection && !currently_in_intersection {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -276,7 +276,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = false;
-            } else if (vehicle.in_intersection) {
+            } else if vehicle.in_intersection {
                 unsafe {
                     if DEBUG_MODE {
                         println!(

@@ -1,34 +1,30 @@
 #[derive(Clone)]
 pub struct Vehicle {
-    pub id: u32,  // Unique identifier for each vehicle
+    pub id: u32,
     pub x: i32,
     pub y: i32,
-    pub route: char,     
-    pub direction: char, 
-    pub velocity: i32,   
+    pub route: char,
+    pub direction: char,
+    pub velocity: i32,
     pub state: VehicleState,
-    pub distance: f32,                    
-    pub time: u32,                        
-    pub velocity_history: Vec<i32>,       
-    pub current_movement_direction: char, 
-    pub stopped_at_intersection: bool,    
-    pub wait_time: u32,                   
-    pub intersection_entry_time: Option<std::time::Instant>, 
-    pub crossing_duration: Option<std::time::Duration>,      
-    pub close_call_count: u32,                               
-    pub is_in_collision: bool, 
-    pub collision_partner_ids: std::collections::HashSet<usize>, 
-    pub close_call_partners: std::collections::HashSet<usize>, // NEW: Separate tracking
-    pub inner_circle_radius: i32,
+    pub distance: f32,
+    pub time: u32,
+    pub velocity_history: Vec<i32>,
+    pub current_movement_direction: char,
+    pub wait_time: u32,
+    pub intersection_entry_time: Option<std::time::Instant>,
+    pub crossing_duration: Option<std::time::Duration>,
+    pub close_call_count: u32,
+    pub is_in_collision: bool,
+    pub collision_partner_ids: std::collections::HashSet<usize>,
+    pub close_call_partners: std::collections::HashSet<usize>,
     pub in_intersection: bool,
-    pub was_touching_previous: bool,  
-    pub was_overlapping_previous: bool,  
 }
 
 #[derive(Clone, PartialEq)]
 pub enum VehicleState {
     Approaching,
-    WaitingAtIntersection, 
+    WaitingAtIntersection,
     InIntersection,
     Exiting,
     Exited,
@@ -40,7 +36,7 @@ impl Vehicle {
             static mut VEHICLE_COUNTER: u32 = 0;
             VEHICLE_COUNTER += 1;
             let id = VEHICLE_COUNTER;
-            
+
             Self {
                 id,
                 x,
@@ -59,18 +55,14 @@ impl Vehicle {
                     'w' => 'e',
                     _ => direction,
                 },
-                stopped_at_intersection: false,
                 wait_time: 0,
                 intersection_entry_time: None,
                 crossing_duration: None,
                 close_call_count: 0,
                 is_in_collision: false,
                 collision_partner_ids: std::collections::HashSet::new(),
-                close_call_partners: std::collections::HashSet::new(), // NEW
-                inner_circle_radius: 10,
+                close_call_partners: std::collections::HashSet::new(),
                 in_intersection: false,
-                was_touching_previous: false,
-                was_overlapping_previous: false,
             }
         }
     }
@@ -196,14 +188,14 @@ impl Vehicle {
 
         match (self.direction, self.route, self.x, self.y) {
             // North approach, right turn
-            ('n', 'r', x, y) if y >= 225 && x > 50 => {
+            ('n', 'r', _x, y) if y >= 225 && _x > 50 => {
                 self.current_movement_direction = 'w';
                 self.y = gradual_move(self.y, 225, self.velocity);
                 if self.y == 225 {
                     self.x -= self.velocity;
                 }
             }
-            ('n', 'r', x, y) if x <= 50 && y >= 225 => {
+            ('n', 'r', _x, y) if _x <= 50 && y >= 225 => {
                 self.record_crossing_duration();
                 self.direction = 'w';
                 self.current_movement_direction = 'w';
@@ -211,7 +203,7 @@ impl Vehicle {
                 self.y = 225;
                 self.state = VehicleState::Exiting;
             }
-            // ...existing code...
+            // North, straight
             ('n', 's', _x, y) if y < 550 => {
                 self.y = (550).min(self.y + self.velocity);
                 self.x = 355;
@@ -223,19 +215,19 @@ impl Vehicle {
                 self.y = 550;
                 self.state = VehicleState::Exiting;
             }
-            // ...existing code...
-            ('n', 'l', x, y) if y < 315 => {
+            // North, left turn
+            ('n', 'l', _x, y) if y < 315 => {
                 self.y = (315).min(self.y + self.velocity);
                 if self.y == 315 {
                     self.current_movement_direction = 'e';
                 }
             }
-            ('n', 'l', x, y) if y >= 315 && x < 750 => {
+            ('n', 'l', _x, y) if y >= 315 && _x < 750 => {
                 self.current_movement_direction = 'e';
                 self.y = 315;
                 self.x += self.velocity;
             }
-            ('n', 'l', x, y) if x >= 750 && y >= 315 => {
+            ('n', 'l', _x, y) if _x >= 750 && y >= 315 => {
                 self.record_crossing_duration();
                 self.direction = 'e';
                 self.current_movement_direction = 'e';
@@ -243,20 +235,20 @@ impl Vehicle {
                 self.y = 315;
                 self.state = VehicleState::Exiting;
             }
-            // South patterns
-            ('s', 'r', x, y) if y > 375 => {
+            // South, right turn
+            ('s', 'r', _x, y) if y > 375 => {
                 self.y = (375).max(self.y - self.velocity);
                 if self.y == 375 {
                     self.current_movement_direction = 'e';
                     self.x = 478;
                 }
             }
-            ('s', 'r', x, y) if y <= 375 && x < 750 => {
+            ('s', 'r', _x, y) if y <= 375 && _x < 750 => {
                 self.current_movement_direction = 'e';
                 self.y = 375;
                 self.x += self.velocity;
             }
-            ('s', 'r', x, y) if x >= 750 && y <= 375 => {
+            ('s', 'r', _x, y) if _x >= 750 && y <= 375 => {
                 self.record_crossing_duration();
                 self.direction = 'e';
                 self.current_movement_direction = 'e';
@@ -264,6 +256,7 @@ impl Vehicle {
                 self.y = 375;
                 self.state = VehicleState::Exiting;
             }
+            // South, straight
             ('s', 's', _x, y) if y > 50 => {
                 self.y = (50).max(self.y - self.velocity);
                 self.x = 445;
@@ -275,18 +268,19 @@ impl Vehicle {
                 self.y = 50;
                 self.state = VehicleState::Exiting;
             }
-            ('s', 'l', x, y) if y > 285 => {
+            // South, left turn
+            ('s', 'l', _x, y) if y > 285 => {
                 self.y = (285).max(self.y - self.velocity);
                 if self.y == 285 {
                     self.current_movement_direction = 'w';
                 }
             }
-            ('s', 'l', x, y) if y <= 285 && x > 50 => {
+            ('s', 'l', _x, y) if y <= 285 && _x > 50 => {
                 self.current_movement_direction = 'w';
                 self.y = 285;
                 self.x -= self.velocity;
             }
-            ('s', 'l', x, y) if x <= 50 && y <= 285 => {
+            ('s', 'l', _x, y) if _x <= 50 && y <= 285 => {
                 self.record_crossing_duration();
                 self.direction = 'w';
                 self.current_movement_direction = 'w';
@@ -294,19 +288,19 @@ impl Vehicle {
                 self.y = 285;
                 self.state = VehicleState::Exiting;
             }
-            // West patterns
-            ('w', 'l', x, y) if x < 415 => {
+            // West, left turn
+            ('w', 'l', x, _y) if x < 415 => {
                 self.x = (415).min(self.x + self.velocity);
                 if self.x == 415 {
                     self.current_movement_direction = 'n';
                 }
             }
-            ('w', 'l', x, y) if x >= 415 && y > 50 => {
+            ('w', 'l', x, _y) if x >= 415 && _y > 50 => {
                 self.current_movement_direction = 'n';
                 self.x = 415;
                 self.y = (50).max(self.y - self.velocity);
             }
-            ('w', 'l', x, y) if x >= 415 && y <= 50 => {
+            ('w', 'l', x, _y) if x >= 415 && _y <= 50 => {
                 self.record_crossing_duration();
                 self.direction = 'n';
                 self.current_movement_direction = 'n';
@@ -314,29 +308,31 @@ impl Vehicle {
                 self.y = 50;
                 self.state = VehicleState::Exiting;
             }
-            ('w', 's', x, y) if x < 750 => {
+            // West, straight
+            ('w', 's', x, _y) if x < 750 => {
                 self.x = (750).min(self.x + self.velocity);
                 self.y = 345;
             }
-            ('w', 's', x, y) if x >= 750 => {
+            ('w', 's', x, _y) if x >= 750 => {
                 self.record_crossing_duration();
                 self.direction = 'e';
                 self.x = 750;
                 self.y = 345;
                 self.state = VehicleState::Exiting;
             }
-            ('w', 'r', x, y) if x < 325 => {
+            // West, right turn
+            ('w', 'r', x, _y) if x < 325 => {
                 self.x = (325).min(self.x + self.velocity);
                 if self.x == 325 {
                     self.current_movement_direction = 's';
                 }
             }
-            ('w', 'r', x, y) if x >= 325 && y < 550 => {
+            ('w', 'r', x, _y) if x >= 325 && _y < 550 => {
                 self.current_movement_direction = 's';
                 self.x = 325;
                 self.y = (550).min(self.y + self.velocity);
             }
-            ('w', 'r', x, y) if x >= 325 && y >= 550 => {
+            ('w', 'r', x, _y) if x >= 325 && _y >= 550 => {
                 self.record_crossing_duration();
                 self.direction = 's';
                 self.current_movement_direction = 's';
@@ -344,19 +340,19 @@ impl Vehicle {
                 self.y = 550;
                 self.state = VehicleState::Exiting;
             }
-            // East patterns
-            ('e', 'l', x, y) if x > 385 => {
+            // East, left turn
+            ('e', 'l', x, _y) if x > 385 => {
                 self.x = (385).max(self.x - self.velocity);
                 if self.x == 385 {
                     self.current_movement_direction = 's';
                 }
             }
-            ('e', 'l', x, y) if x <= 385 && y < 550 => {
+            ('e', 'l', x, _y) if x <= 385 && _y < 550 => {
                 self.current_movement_direction = 's';
                 self.x = 385;
                 self.y = (550).min(self.y + self.velocity);
             }
-            ('e', 'l', x, y) if x <= 385 && y >= 550 => {
+            ('e', 'l', x, _y) if x <= 385 && _y >= 550 => {
                 self.record_crossing_duration();
                 self.direction = 's';
                 self.current_movement_direction = 's';
@@ -364,29 +360,31 @@ impl Vehicle {
                 self.y = 550;
                 self.state = VehicleState::Exiting;
             }
-            ('e', 's', x, y) if x > 50 => {
+            // East, straight
+            ('e', 's', x, _y) if x > 50 => {
                 self.x = (50).max(self.x - self.velocity);
                 self.y = 255;
             }
-            ('e', 's', x, y) if x <= 50 => {
+            ('e', 's', x, _y) if x <= 50 => {
                 self.record_crossing_duration();
                 self.direction = 'w';
                 self.x = 50;
                 self.y = 255;
                 self.state = VehicleState::Exiting;
             }
-            ('e', 'r', x, y) if x > 475 => {
+            // East, right turn
+            ('e', 'r', x, _y) if x > 475 => {
                 self.x = (475).max(self.x - self.velocity);
                 if self.x == 475 {
                     self.current_movement_direction = 'n';
                 }
             }
-            ('e', 'r', x, y) if x <= 475 && y > 50 => {
+            ('e', 'r', x, _y) if x <= 475 && _y > 50 => {
                 self.current_movement_direction = 'n';
                 self.x = 475;
                 self.y = (50).max(self.y - self.velocity);
             }
-            ('e', 'r', x, y) if x <= 475 && y <= 50 => {
+            ('e', 'r', x, _y) if x <= 475 && _y <= 50 => {
                 self.record_crossing_duration();
                 self.direction = 'n';
                 self.current_movement_direction = 'n';

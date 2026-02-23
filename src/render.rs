@@ -47,39 +47,16 @@ for vehicle in vehicles {
 }
 }
 fn render_safety_indicators(
-canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
-vehicles: &[Vehicle],
+    canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
+    vehicles: &[Vehicle],
 ) {
-// use sdl2::gfx::primitives::DrawRenderer;
-const SAFETY_DISTANCE: i16 = 30;
+    for vehicle in vehicles {
+        if vehicle.state == crate::vehicle::VehicleState::Exited {
+            continue;
+        }
 
-for vehicle in vehicles {
-    let _x = vehicle.x as i16;
-    let _y = vehicle.y as i16;
-
-    
-    if vehicle.state == crate::vehicle::VehicleState::Exited {
-        continue;
+        render_velocity_indicator(canvas, vehicle);
     }
-
-    
-    // Commented out circle drawing due to sdl2_gfx version conflicts
-    // let outer_color = if vehicle.velocity == 0 {
-    //     Color::RGBA(255, 0, 0, 40) 
-    // } else if vehicle.velocity <= 2 {
-    //     Color::RGBA(255, 165, 0, 30) 
-    // } else if vehicle.velocity <= 3 {
-    //     Color::RGBA(255, 255, 0, 20) 
-    // } else {
-    //     Color::RGBA(0, 255, 0, 15) 
-    // };
-    
-    // canvas.circle(x, y, SAFETY_DISTANCE, outer_color).ok();
-    // canvas.filled_circle(x, y, inner_radius, inner_color).ok();
-
-    
-    render_velocity_indicator(canvas, vehicle);
-}
 }
 fn render_velocity_indicator(
 canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
