@@ -5,27 +5,33 @@ use sdl2::render::{Canvas, Texture};
 use sdl2::ttf::Font;
 const CAR_SIZE: i32 = 50;
 pub fn render_vehicles(
-canvas: &mut Canvas<sdl2::video::Window>,
-vehicles: &[Vehicle],
-car_up_texture: &Texture,
-car_down_texture: &Texture,
-car_left_texture: &Texture,
-car_right_texture: &Texture,
+    canvas: &mut Canvas<sdl2::video::Window>,
+    vehicles: &[Vehicle],
+    car_up_texture: &Texture,
+    car_down_texture: &Texture,
+    car_left_texture: &Texture,
+    car_right_texture: &Texture,
+    is_debug_mode: bool,  // Add this parameter
 ) {
-unsafe {
-    if crate::DEBUG_MODE {
-        render_safety_indicators(canvas, vehicles);
+    // Only render collision boxes in debug mode
+    if is_debug_mode {
+        render_collision_boxes(canvas, vehicles);
     }
-}
+    
+    unsafe {
+        if crate::DEBUG_MODE {
+            render_safety_indicators(canvas, vehicles);
+        }
+    }
 
 
 for vehicle in vehicles {
     
     let texture = match vehicle.get_current_movement_direction() {
-        'n' => car_down_texture,  
-        's' => car_up_texture,    
-        'w' => car_right_texture, 
-        'e' => car_left_texture,  
+        'n' => car_up_texture,    
+        's' => car_down_texture,  
+        'e' => car_right_texture, 
+        'w' => car_left_texture,  
         _ => car_down_texture,    
     };
 
@@ -108,6 +114,102 @@ if bar_width > 0 {
 canvas.set_draw_color(Color::RGB(255, 255, 255));
 canvas.draw_rect(Rect::new(x, y, width, height)).ok();
 }
+
+fn rectangles_overlap(rect1: &Rect, rect2: &Rect) -> bool {
+    rect1.right() > rect2.left()
+        && rect1.left() < rect2.right()
+        && rect1.bottom() > rect2.top()
+        && rect1.top() < rect2.bottom()
+}
+
+
+pub fn render_collision_boxes(
+canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
+vehicles: &[Vehicle],
+) {
+use crate::intersection::get_vehicle_bbox;
+
+const NEAR_PADDING: i32 = 8;  // Matches the intersection.rs constant
+
+for i in 0..vehicles.len() {
+    let vehicle = &vehicles[i];
+    
+    if vehicle.state == crate::vehicle::VehicleState::Exited {
+        continue;
+    }
+
+    // Get the actual bounding box from the intersection module
+    let bbox = get_vehicle_bbox(vehicle);
+    let bbox_width = (bbox.right - bbox.left) as u32;
+    let bbox_height = (bbox.bottom - bbox.top) as u32;
+
+    // Determine collision status using AABB intersection
+    let mut box_color = Color::RGB(0, 255, 0); // Default green
+    let mut min_separation = i32::MAX;
+
+    // Check collision with other vehicles using proper AABB detection
+    if vehicle.is_in_collision {
+        box_color = Color::RGB(255, 0, 0); // Red for collision
+        min_separation = 0;
+    } else {
+        for j in 0..vehicles.len() {
+            if i == j {
+                continue;
+            }
+            
+            let other = &vehicles[j];
+            if other.state == crate::vehicle::VehicleState::Exited {
+                continue;
+            }
+
+            let other_bbox = get_vehicle_bbox(other);
+            let separation = bbox.separation(&other_bbox);
+            
+            if separation < min_separation {
+                min_separation = separation;
+            }
+
+            // Check for close call (orange)
+            if separation <= NEAR_PADDING && separation > 0 {
+                box_color = Color::RGB(255, 165, 0); // Orange for near miss
+            }
+        }
+    }
+
+    // Draw proximity indicator bar on top of the box
+    let scale_height = 4u32;
+    let max_distance = 100;
+    let scale_ratio = (min_separation.min(max_distance) as f32 / max_distance as f32).min(1.0).max(0.0);
+    let scale_filled = (bbox_width as f32 * scale_ratio) as u32;
+    
+    // Position scale bar at the TOP of the box
+    let scale_x = bbox.left;
+    let scale_y = bbox.top;
+    
+    // Background (dark gray)
+    canvas.set_draw_color(Color::RGB(40, 40, 40));
+    canvas.fill_rect(Rect::new(scale_x, scale_y, bbox_width, scale_height)).ok();
+    
+    // Filled part (green to red gradient based on proximity)
+    let scale_color = if scale_ratio > 0.5 {
+        Color::RGB(0, 255, 0)  // Green - safe
+    } else if scale_ratio > 0.2 {
+        Color::RGB(255, 165, 0)  // Orange - caution
+    } else {
+        Color::RGB(255, 0, 0)  // Red - danger
+    };
+    canvas.set_draw_color(scale_color);
+    if scale_filled > 0 {
+        canvas.fill_rect(Rect::new(scale_x, scale_y, scale_filled, scale_height)).ok();
+    }
+
+    // Draw the main bounding box below the scale bar
+    let bbox_rect = Rect::new(bbox.left, bbox.top + scale_height as i32, bbox_width, bbox_height);
+    canvas.set_draw_color(box_color);
+    canvas.draw_rect(bbox_rect).ok();
+}
+}
+
 pub fn render_intersection(canvas: &mut Canvas<sdl2::video::Window>, font: Option<&Font>) {
 canvas.set_draw_color(Color::RGB(40, 40, 40));
 canvas.clear();
@@ -296,6 +398,7 @@ pub fn render_intersection_with_landscape(
     font: Option<&Font>,
     bush_texture: Option<&Texture>,
     _tree_texture: Option<&Texture>,
+    castle_texture: Option<&Texture>,
 ) {
     // First render the basic intersection
     render_intersection(canvas, font);
@@ -306,6 +409,18 @@ pub fn render_intersection_with_landscape(
     canvas.fill_rect(Rect::new(490, 0, 310, 210)).unwrap();
     canvas.fill_rect(Rect::new(0, 390, 310, 210)).unwrap();
     canvas.fill_rect(Rect::new(490, 390, 310, 210)).unwrap();
+
+    // Draw castle picture in each of the four corner areas (fills entire corner)
+    if let Some(castle_tex) = castle_texture {
+        // Top-left corner
+        let _ = canvas.copy(castle_tex, None, Rect::new(0, 0, 310, 210));
+        // Top-right corner
+        let _ = canvas.copy(castle_tex, None, Rect::new(490, 0, 310, 210));
+        // Bottom-left corner
+        let _ = canvas.copy(castle_tex, None, Rect::new(0, 390, 310, 210));
+        // Bottom-right corner
+        let _ = canvas.copy(castle_tex, None, Rect::new(490, 390, 310, 210));
+    }
 
     // If we don't have a bush texture, we're done
     let bush_texture = match bush_texture {
@@ -370,6 +485,7 @@ canvas: &mut Canvas<sdl2::video::Window>,
 font: Option<&Font>,
 flower_texture: &Texture,
 trees_texture: &Texture,
+castle_texture: Option<&Texture>,
 ) {
-render_intersection_with_landscape(canvas, font, Some(flower_texture), Some(trees_texture));
+render_intersection_with_landscape(canvas, font, Some(flower_texture), Some(trees_texture), castle_texture);
 }

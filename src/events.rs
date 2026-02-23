@@ -103,7 +103,7 @@ _ => 1,
 }
 }
 static mut LAST_SPAWN: Option<Instant> = None;
-const MIN_SPAWN_DELAY_MS: u64 = 200;
+const MIN_SPAWN_DELAY_MS: u64 = 400;  // Spawn spacing
 fn can_spawn_now() -> bool {
 unsafe {
 match LAST_SPAWN {
@@ -129,14 +129,14 @@ match lane {
     9 => Some((415, 550, 's', 'l')), 
 
     
-    16 => Some((50, 315, 'w', 'r')), 
+    16 => Some((50, 315, 'w', 'l')), 
     17 => Some((50, 345, 'w', 's')), 
-    18 => Some((50, 375, 'w', 'l')), 
+    18 => Some((50, 375, 'w', 'r')), 
 
     
-    22 => Some((750, 285, 'e', 'r')), 
+    22 => Some((750, 285, 'e', 'l')), 
     23 => Some((750, 255, 'e', 's')), 
-    24 => Some((750, 225, 'e', 'l')), 
+    24 => Some((750, 225, 'e', 'r')), 
 
     _ => None,
 }
@@ -159,11 +159,13 @@ let lane = *approach_lanes.choose(&mut rng).unwrap();
 
 if let Some((x, y, dir, route)) = allowed_lane_spawn_point(lane) {
     let velocity = random_velocity();
-    let min_spawn_gap = 30;
+    // Check real bbox overlap against every active car, regardless of direction/route.
+    // Compute the spawn bbox directly (same logic as get_vehicle_bbox) to avoid
+    // incrementing the global vehicle ID counter with a throwaway Vehicle::new().
+    let (hw, hh) = match dir { 'n' | 's' => (13i32, 22i32), _ => (22i32, 13i32) };
+    let spawn_bbox = crate::intersection::AABB { left: x-hw, top: y-hh, right: x+hw, bottom: y+hh };
     let overlap = vehicles.iter().any(|v| {
-        v.direction == dir
-             && v.route == route
-             && ((v.x - x).abs()  < min_spawn_gap  && (v.y - y).abs()  < min_spawn_gap)
+        crate::intersection::get_vehicle_bbox(v).overlaps(&spawn_bbox)
     });
     if overlap {
         return;
@@ -178,17 +180,17 @@ return;
 }
 if let Some((x, y, dir, route)) = allowed_lane_spawn_point(lane) {
 let velocity = random_velocity();
-let min_spawn_gap = 30;
-let overlap = vehicles.iter().any(|v| {
-v.direction == dir
- && v.route == route
- && ((v.x - x).abs()  < min_spawn_gap  && (v.y - y).abs()  < min_spawn_gap)
-});
-if overlap {
-return;
-}
-vehicles.push(Vehicle::new(x, y, dir, route, velocity));
-update_last_spawn();
+    // Check real bbox overlap against every active car, regardless of direction/route.
+    let (hw, hh) = match dir { 'n' | 's' => (13i32, 22i32), _ => (22i32, 13i32) };
+    let spawn_bbox = crate::intersection::AABB { left: x-hw, top: y-hh, right: x+hw, bottom: y+hh };
+    let overlap = vehicles.iter().any(|v| {
+        crate::intersection::get_vehicle_bbox(v).overlaps(&spawn_bbox)
+    });
+    if overlap {
+        return;
+    }
+    vehicles.push(Vehicle::new(x, y, dir, route, velocity));
+    update_last_spawn();
 }
 }
 /*
