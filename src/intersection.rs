@@ -45,6 +45,38 @@ impl AABB {
         if dx == 0 && dy == 0 { return 0; }
         dx.max(dy)
     }
+    
+    pub fn overlap_percentage(&self, other: &AABB) -> f32 {
+        if !self.overlaps(other) {
+            return 0.0;
+        }
+
+        // Calculate intersection rectangle
+        let overlap_left = self.left.max(other.left);
+        let overlap_right = self.right.min(other.right);
+        let overlap_top = self.top.max(other.top);
+        let overlap_bottom = self.bottom.min(other.bottom);
+
+        let overlap_width = (overlap_right - overlap_left).max(0);
+        let overlap_height = (overlap_bottom - overlap_top).max(0);
+        let overlap_area = (overlap_width * overlap_height) as f32;
+
+        // Calculate areas of both boxes
+        let self_width = (self.right - self.left) as f32;
+        let self_height = (self.bottom - self.top) as f32;
+        let self_area = self_width * self_height;
+
+        let other_width = (other.right - other.left) as f32;
+        let other_height = (other.bottom - other.top) as f32;
+        let other_area = other_width * other_height;
+
+        // Return percentage of smaller box that overlaps
+        let smaller_area = self_area.min(other_area);
+        if smaller_area == 0.0 {
+            return 0.0;
+        }
+        (overlap_area / smaller_area) * 100.0
+    }
 }
 
 pub fn get_vehicle_bbox(vehicle: &Vehicle) -> AABB {
@@ -233,6 +265,8 @@ pub fn auto_adjust_velocity(
 }
 
 pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
+    const MIN_OVERLAP_PERCENTAGE: f32 = 15.0;
+
     for i in 0..vehicles.len() {
         // Only count close calls if vehicle is IN the intersection
         if !is_in_intersection(&vehicles[i]) {
@@ -245,36 +279,55 @@ pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
                 continue;
             }
 
-            let dx = (vehicles[i].x - vehicles[j].x) as f32;
-            let dy = (vehicles[i].y - vehicles[j].y) as f32;
-            let distance = (dx * dx + dy * dy).sqrt();
+            let bbox_i = get_vehicle_bbox(&vehicles[i]);
+            let bbox_j = get_vehicle_bbox(&vehicles[j]);
 
-            let is_violating = distance < safety_distance as f32 && distance > 0.0;
+            // Only count if boxes overlap
+            if !bbox_i.overlaps(&bbox_j) {
+                continue;
+            }
 
-            if is_violating {
-                // NEW: Only count if this pair hasn't been counted before
-                if !vehicles[i].close_call_partners.contains(&j) {
-                    vehicles[i].close_call_count += 1;
-                    vehicles[j].close_call_count += 1;
-                    vehicles[i].close_call_partners.insert(j);
-                    vehicles[j].close_call_partners.insert(i);
-                    
-                    // Debug output
-                    unsafe {
-                        if crate::DEBUG_MODE {
-                            println!("CLOSE CALL detected: Vehicle {}, {} at distance {:.2}", 
-                                vehicles[i].id, vehicles[j].id, distance);
-                        }
+            // Skip if same lane (same direction and route)
+            if vehicles[i].direction == vehicles[j].direction 
+                && vehicles[i].route == vehicles[j].route {
+                continue;
+            }
+
+            // Skip if bidirectional (opposite directions) - that's expected behavior
+            if (vehicles[i].direction == 'n' && vehicles[j].direction == 's') ||
+               (vehicles[i].direction == 's' && vehicles[j].direction == 'n') ||
+               (vehicles[i].direction == 'e' && vehicles[j].direction == 'w') ||
+               (vehicles[i].direction == 'w' && vehicles[j].direction == 'e') {
+                continue;
+            }
+
+            // Calculate overlap percentage
+            let overlap_pct = bbox_i.overlap_percentage(&bbox_j);
+
+            // Only count if overlap exceeds threshold
+            if overlap_pct < MIN_OVERLAP_PERCENTAGE {
+                continue;
+            }
+
+            // Count this pair only once
+            if !vehicles[i].close_call_partners.contains(&j) {
+                vehicles[i].close_call_count += 1;
+                vehicles[j].close_call_count += 1;
+                vehicles[i].close_call_partners.insert(j);
+                vehicles[j].close_call_partners.insert(i);
+                
+                // Debug output with velocities
+                unsafe {
+                    if crate::DEBUG_MODE {
+                        println!("CLOSE CALL detected: Vehicle {} (vel: {}) and Vehicle {} (vel: {}) - overlap: {:.1}%", 
+                            vehicles[i].id, vehicles[i].velocity,
+                            vehicles[j].id, vehicles[j].velocity,
+                            overlap_pct);
                     }
                 }
-                vehicles[i].is_in_collision = true;
-                vehicles[j].is_in_collision = true;
             }
-            // Remove from close_call tracking when they separate with buffer
-            else if distance > (safety_distance + 10) as f32 {
-                vehicles[i].close_call_partners.remove(&j);
-                vehicles[j].close_call_partners.remove(&i);
-            }
+            vehicles[i].is_in_collision = true;
+            vehicles[j].is_in_collision = true;
         }
     }
 }

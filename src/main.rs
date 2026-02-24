@@ -6,7 +6,6 @@ mod vehicle;
 use crate::intersection::is_in_intersection;
 use events::{handle_events, random_spawn_enabled, spawn_random_vehicle};
 use rand::Rng;
-use render::render_vehicles;
 use sdl2::image::InitFlag;
 use sdl2::pixels::Color;
 use sdl2::rect::Rect;
@@ -15,6 +14,7 @@ use sdl2::ttf::Sdl2TtfContext;
 use vehicle::{update_all_vehicles, Vehicle};
 static mut DEBUG_MODE: bool = false;
 static mut SPEED_MULTIPLIER: f32 = 1.0;
+pub static mut FONT: Option<*const sdl2::ttf::Font> = None;
 
 fn show_statistics_window(
     canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
@@ -298,7 +298,7 @@ fn main() {
         }
 
         unsafe {
-            render_vehicles(
+            render::render_vehicles_with_velocity(
                 &mut canvas,
                 &vehicles,
                 &car_up_texture,
@@ -306,6 +306,7 @@ fn main() {
                 &car_left_texture,
                 &car_right_texture,
                 DEBUG_MODE,
+                &font,
             );
         }
 
