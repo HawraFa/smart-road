@@ -173,9 +173,8 @@ pub fn auto_adjust_velocity(
     if vehicle.state == VehicleState::InIntersection 
         || vehicle.state == VehicleState::Exiting 
     {
-        // FIX 3: Ensure velocity is always positive for vehicles in intersection
         if vehicle.velocity <= 0 {
-            vehicle.velocity = min_speed.max(1); // Must have at least min speed to move
+            vehicle.velocity = min_speed.max(1);
         }
         vehicle.velocity_history.push(vehicle.velocity);
         return;
@@ -188,9 +187,9 @@ pub fn auto_adjust_velocity(
         return;
     }
 
-    // Same-lane following distance
+    // Same-lane following: find closest car ahead
     let my_bbox = get_vehicle_bbox(vehicle);
-    let mut min_sep = i32::MAX;
+    let mut closest_ahead: Option<(i32, i32)> = None; // (gap, their_velocity)
 
     for other in vehicles {
         if std::ptr::eq(vehicle, other) { continue; }
@@ -198,23 +197,38 @@ pub fn auto_adjust_velocity(
         if !is_same_lane_ahead(vehicle, other) { continue; }
 
         let gap = my_bbox.separation(&get_vehicle_bbox(other));
-        if gap < min_sep { min_sep = gap; }
+        
+        // Track the closest car ahead
+        if closest_ahead.is_none() || gap < closest_ahead.unwrap().0 {
+            closest_ahead = Some((gap, other.velocity));
+        }
     }
 
-    // Progressive speed tiers
-    let target = if min_sep == i32::MAX {
-        max_speed
-    } else if min_sep < 6 {
-        0
-    } else if min_sep < 20 {
-        min_speed
-    } else if min_sep < 45 {
-        (min_speed + max_speed) / 2
+    // If there's a car ahead in the same lane, we cannot go faster than them
+    if let Some((gap, ahead_velocity)) = closest_ahead {
+        // CONSTRAINT: Cannot exceed the car in front
+        let max_allowed = ahead_velocity;
+        
+        let target = if gap < 6 {
+            // Too close: must match their speed or go slower
+            ahead_velocity.min(min_speed)
+        } else if gap < 20 {
+            // Close: move cautiously, don't exceed their speed
+            ahead_velocity
+        } else if gap < 45 {
+            // Moderate distance: can accelerate but not past them
+            (ahead_velocity + max_speed) / 2
+        } else {
+            // Safe distance: can reach max but not exceed ahead car
+            ahead_velocity.max(max_speed - 1).min(max_speed)
+        };
+        
+        vehicle.velocity = target.max(0);
     } else {
-        max_speed
-    };
-
-    vehicle.velocity = target.max(0);
+        // No car ahead: free to accelerate to max
+        vehicle.velocity = max_speed;
+    }
+    
     vehicle.velocity_history.push(vehicle.velocity);
 }
 
