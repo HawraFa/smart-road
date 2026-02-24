@@ -64,7 +64,9 @@ _ => 300,
 fn random_velocity() -> i32 {
     let vels = [2, 3, 4];
     let idx = rand::thread_rng().gen_range(0..3);
-    vels[idx]
+    let base = vels[idx];
+    let multiplier = unsafe { crate::SPEED_MULTIPLIER };
+    (base as f32 * multiplier) as i32
 }
 fn lane_x_for_approach(approach: char, lane: usize) -> i32 {
 let lane_w = 100 / 6;

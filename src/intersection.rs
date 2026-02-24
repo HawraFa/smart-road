@@ -201,6 +201,11 @@ pub fn auto_adjust_velocity(
         return;
     }
 
+    // Apply speed multiplier to min/max speeds
+    let multiplier = unsafe { crate::SPEED_MULTIPLIER };
+    let min_speed = (min_speed as f32 * multiplier) as i32;
+    let max_speed = (max_speed as f32 * multiplier) as i32;
+
     // CRITICAL: Vehicles inside intersection NEVER stop
     if vehicle.state == VehicleState::InIntersection 
         || vehicle.state == VehicleState::Exiting 

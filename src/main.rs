@@ -205,7 +205,18 @@ fn main() {
             } = &event
             {
                 unsafe {
+                    let old_multiplier = SPEED_MULTIPLIER;
                     SPEED_MULTIPLIER = if SPEED_MULTIPLIER == 1.0 { 2.0 } else { 1.0 };
+                    let scale = SPEED_MULTIPLIER / old_multiplier;
+                    // Scale all existing vehicle velocities to match new multiplier
+                    for v in vehicles.iter_mut() {
+                        if v.velocity > 0 {
+                            v.velocity = (v.velocity as f32 * scale).round() as i32;
+                            if v.velocity < 1 {
+                                v.velocity = 1;
+                            }
+                        }
+                    }
                     println!(
                         "Game speed: {}x",
                         SPEED_MULTIPLIER
@@ -315,12 +326,9 @@ fn main() {
         let elapsed = frame_start.elapsed();
         let elapsed_ms = elapsed.as_millis() as u32;
 
-        unsafe {
-            let adjusted_frame_duration = (FRAME_DURATION as f32 / SPEED_MULTIPLIER) as u32;
-            if elapsed_ms < adjusted_frame_duration {
-                let sleep_time = adjusted_frame_duration - elapsed_ms;
-                std::thread::sleep(std::time::Duration::from_millis(sleep_time as u64));
-            }
+        if elapsed_ms < FRAME_DURATION {
+            let sleep_time = FRAME_DURATION - elapsed_ms;
+            std::thread::sleep(std::time::Duration::from_millis(sleep_time as u64));
         }
     }
 }
