@@ -22,6 +22,7 @@ fn show_statistics_window(
     passed_vehicles: &[Vehicle],
     _safety_distance: i32,
     ttf_context: &Sdl2TtfContext,
+    active_vehicles: &[Vehicle],
 ) {
     use sdl2::event::Event;
     use sdl2::keyboard::Keycode;
@@ -51,12 +52,13 @@ fn show_statistics_window(
         let max_time = times.iter().cloned().reduce(f64::max).unwrap_or(0.0);
         let min_time = times.iter().cloned().reduce(f64::min).unwrap_or(0.0);
 
-        // In show_statistics_window:
+        // ✅ FIXED: Count close calls from BOTH passed AND active vehicles
         let close_calls: u32 = passed_vehicles
             .iter()
+            .chain(active_vehicles.iter())
             .map(|v| v.close_call_count)
             .sum::<u32>()
-            / 2;  
+            / 2;
 
         let stats = [
             format!("=== Simulation Statistics ==="),
@@ -239,6 +241,7 @@ fn main() {
                 &passed_vehicles,
                 safety_distance,
                 &ttf_context,
+                &vehicles,
             );
             break 'running;
         }
