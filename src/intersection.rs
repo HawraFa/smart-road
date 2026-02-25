@@ -269,70 +269,165 @@ pub fn auto_adjust_velocity(
     vehicle.velocity_history.push(vehicle.velocity);
 }
 
+fn are_bidirectional(dir1: char, dir2: char) -> bool {
+    // Bidirectional = opposite directions (parallel but going towards each other)
+    matches!(
+        (dir1, dir2),
+        ('n', 's') | ('s', 'n') | ('e', 'w') | ('w', 'e')
+    )
+}
+
+// ✅ CONDITION 8: Check if car is going vertical (up/down)
+fn is_vertical_direction(dir: char) -> bool {
+    matches!(dir, 'n' | 's')
+}
+
+// ✅ CONDITION 8: Check if car is going horizontal (left/right)
+fn is_horizontal_direction(dir: char) -> bool {
+    matches!(dir, 'e' | 'w')
+}
+
+// ✅ CONDITION 6: Check if ANY PART of bounding box overlaps intersection
+fn bbox_overlaps_intersection(bbox: &AABB) -> bool {
+    bbox.right > INTERSECTION_LEFT
+        && bbox.left < INTERSECTION_RIGHT
+        && bbox.bottom > INTERSECTION_TOP
+        && bbox.top < INTERSECTION_BOTTOM
+}
+
 pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
-    const MIN_OVERLAP_PERCENTAGE: f32 = 15.0;
+    // Track which pairs were in close call LAST frame
+    let previous_pairs: std::collections::HashSet<(u32, u32)> = vehicles
+        .iter()
+        .flat_map(|v| {
+            v.close_call_partners.iter().map(move |&partner_id| {
+                if v.id < partner_id {
+                    (v.id, partner_id)
+                } else {
+                    (partner_id, v.id)
+                }
+            })
+        })
+        .collect();
+
+    // Clear current close call tracking
+    for vehicle in vehicles.iter_mut() {
+        vehicle.is_in_collision = false;
+        vehicle.close_call_partners.clear();
+    }
+
+    // Collect close call events FIRST (without borrowing vehicles)
+    let mut close_call_pairs: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
+    let mut new_close_calls: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();
 
     for i in 0..vehicles.len() {
-        // Only count close calls if vehicle is IN the intersection
-        if !is_in_intersection(&vehicles[i]) {
-            continue;
-        }
-
         for j in (i + 1)..vehicles.len() {
-            // Only count close calls if BOTH vehicles are IN the intersection
-            if !is_in_intersection(&vehicles[j]) {
+            let v1 = &vehicles[i];
+            let v2 = &vehicles[j];
+
+            let bbox1 = get_vehicle_bbox(v1);
+            let bbox2 = get_vehicle_bbox(v2);
+
+            // ✅ CONDITION 1 & 6: Both bounding boxes must touch intersection
+            if !bbox_overlaps_intersection(&bbox1) || !bbox_overlaps_intersection(&bbox2) {
                 continue;
             }
 
-            let bbox_i = get_vehicle_bbox(&vehicles[i]);
-            let bbox_j = get_vehicle_bbox(&vehicles[j]);
+            // ✅ CONDITION 3: ONE must have velocity = 0, other must be moving
+            let is_v1_stopped = v1.velocity == 0;
+            let is_v2_stopped = v2.velocity == 0;
+            let is_v1_moving = v1.velocity > 0;
+            let is_v2_moving = v2.velocity > 0;
 
-            // Only count if boxes overlap
-            if !bbox_i.overlaps(&bbox_j) {
+            // Must have exactly ONE stopped car and ONE moving car
+            if !((is_v1_stopped && is_v2_moving) || (is_v2_stopped && is_v1_moving)) {
                 continue;
             }
 
-            // Skip if same lane (same direction and route)
-            if vehicles[i].direction == vehicles[j].direction 
-                && vehicles[i].route == vehicles[j].route {
+            // Determine which is stopped and which is moving
+            let (stopped, moving) = if is_v1_stopped { (v1, v2) } else { (v2, v1) };
+
+            // ✅ Use ACTUAL MOVEMENT DIRECTION, not entry direction
+            let stopped_move_dir = stopped.get_current_movement_direction();
+            let moving_move_dir = moving.get_current_movement_direction();
+
+            // ✅ CONDITION 4: Must NOT be bidirectional (opposite directions)
+            if are_bidirectional(stopped_move_dir, moving_move_dir) {
                 continue;
             }
 
-            // Skip if bidirectional (opposite directions) - that's expected behavior
-            if (vehicles[i].direction == 'n' && vehicles[j].direction == 's') ||
-               (vehicles[i].direction == 's' && vehicles[j].direction == 'n') ||
-               (vehicles[i].direction == 'e' && vehicles[j].direction == 'w') ||
-               (vehicles[i].direction == 'w' && vehicles[j].direction == 'e') {
+            // ✅ CONDITION 7: Must NOT come from same direction
+            if stopped_move_dir == moving_move_dir {
                 continue;
             }
 
-            // Calculate overlap percentage
-            let overlap_pct = bbox_i.overlap_percentage(&bbox_j);
-
-            // Only count if overlap exceeds threshold
-            if overlap_pct < MIN_OVERLAP_PERCENTAGE {
+            // ✅ CONDITION 8: Stopped car MUST be vertical (n/s) AND Moving car MUST be horizontal (e/w)
+            if !is_vertical_direction(stopped_move_dir) {
+                continue;
+            }
+            if !is_horizontal_direction(moving_move_dir) {
                 continue;
             }
 
-            // Count this pair only once
-            if !vehicles[i].close_call_partners.contains(&j) {
-                vehicles[i].close_call_count += 1;
-                vehicles[j].close_call_count += 1;
-                vehicles[i].close_call_partners.insert(j);
-                vehicles[j].close_call_partners.insert(i);
+            // ✅ CONDITION 2: Check overlap > 15% OR safety distance violated
+            let overlap_pct = bbox1.overlap_percentage(&bbox2);
+            let dx = (stopped.x - moving.x) as f32;
+            let dy = (stopped.y - moving.y) as f32;
+            let distance = (dx * dx + dy * dy).sqrt();
+
+            let is_overlap_violation = overlap_pct > 15.0;
+            let is_distance_violation = distance < safety_distance as f32;
+
+            if is_overlap_violation || is_distance_violation {
+                // Create canonical pair (smaller id first)
+                let pair = if v1.id < v2.id {
+                    (v1.id, v2.id)
+                } else {
+                    (v2.id, v1.id)
+                };
+                close_call_pairs.insert(pair);
                 
-                // Debug output with velocities
+                // Track if this is NEW (wasn't in previous frame)
+                if !previous_pairs.contains(&pair) {
+                    new_close_calls.insert(pair);
+                }
+
                 unsafe {
                     if crate::DEBUG_MODE {
-                        println!("CLOSE CALL detected: Vehicle {} (vel: {}) and Vehicle {} (vel: {}) - overlap: {:.1}%", 
-                            vehicles[i].id, vehicles[i].velocity,
-                            vehicles[j].id, vehicles[j].velocity,
-                            overlap_pct);
+                        println!(
+                            "🚨 CLOSE CALL: V{} (vel={}, move_dir={}, VERTICAL-STOPPED) vs V{} (vel={}, move_dir={}, HORIZONTAL-MOVING) | overlap: {:.1}%, distance: {:.1}, safety_dist: {}",
+                            v1.id, v1.velocity, stopped_move_dir, v2.id, v2.velocity, moving_move_dir, overlap_pct, distance, safety_distance
+                        );
                     }
                 }
             }
-            vehicles[i].is_in_collision = true;
-            vehicles[j].is_in_collision = true;
+        }
+    }
+
+    // Apply changes and update stat board
+    for (i, j) in close_call_pairs.iter() {
+        // Find vehicle indices by ID
+        let idx_i = vehicles.iter().position(|v| v.id == *i);
+        let idx_j = vehicles.iter().position(|v| v.id == *j);
+
+        if let (Some(idx_i), Some(idx_j)) = (idx_i, idx_j) {
+            // ✅ CONDITION 5: Only set is_in_collision = true when close call happens
+            vehicles[idx_i].is_in_collision = true;
+            vehicles[idx_j].is_in_collision = true;
+
+            vehicles[idx_i].close_call_partners.insert(*j);
+            vehicles[idx_j].close_call_partners.insert(*i);
+        }
+    }
+
+    // ✅ Increment counter ONLY for NEW close calls (first frame detected)
+    for (i, j) in new_close_calls.iter() {
+        let idx_i = vehicles.iter().position(|v| v.id == *i);
+        let idx_j = vehicles.iter().position(|v| v.id == *j);
+
+        if let (Some(idx_i), Some(idx_j)) = (idx_i, idx_j) {
+            vehicles[idx_i].close_call_count += 1;
+            vehicles[idx_j].close_call_count += 1;
         }
     }
 }
@@ -347,45 +442,38 @@ pub fn update_all_vehicles(vehicles: &mut [Vehicle], safety_distance: i32) {
         }
     }
 
-    // Step 2: Move vehicles - PREDICTIVE pattern (like friend's code)
-    // Process in order: vehicles furthest into intersection move first
+    // Step 2: Move vehicles
     let mut order: Vec<usize> = (0..vehicles.len()).collect();
     order.sort_by(|&a, &b| {
         intersection_progress(&vehicles[b]).cmp(&intersection_progress(&vehicles[a]))
     });
 
-    // Track which vehicles moved this frame
-    let mut moved_this_frame: HashSet<usize> = HashSet::new();
+    let mut _moved_this_frame: HashSet<usize> = HashSet::new();
 
     for &i in &order {
         if vehicles[i].state == VehicleState::Exited { 
             continue; 
         }
         
-        // CRITICAL: Vehicles inside intersection MUST move if velocity > 0
-        // No rollback allowed once committed!
         if vehicles[i].state == VehicleState::InIntersection 
             || vehicles[i].state == VehicleState::Exiting 
         {
             if vehicles[i].velocity > 0 {
                 vehicles[i].move_vehicle();
-                moved_this_frame.insert(i);
+                _moved_this_frame.insert(i);
             }
-            continue; // Skip all collision checks for committed vehicles
+            continue;
         }
 
-        // For Approaching vehicles: use predictive move (friend's pattern)
         if vehicles[i].velocity == 0 {
             continue;
         }
 
-        // Check reservation BEFORE moving
         if near_stop_line(&vehicles[i]) && !can_enter_intersection(&vehicles[i], vehicles) {
             vehicles[i].velocity = 0;
             continue;
         }
 
-        // Predictive check: simulate move and check for overlaps
         let saved = vehicles[i].clone();
         let mut temp_vehicle = saved.clone();
         temp_vehicle.move_vehicle();
@@ -396,11 +484,9 @@ pub fn update_all_vehicles(vehicles: &mut [Vehicle], safety_distance: i32) {
                 return false;
             }
             
-            // FIX 4: Only check against vehicles that have moved if they're in the same lane
             let other = &vehicles[j];
             let other_bbox = get_vehicle_bbox(other);
             
-            // Only consider vehicles in the same lane or conflicting paths
             let same_lane = is_same_lane_ahead(&temp_vehicle, other) || 
                            is_same_lane_ahead(other, &temp_vehicle);
             let conflicting_paths = paths_conflict(
@@ -417,16 +503,14 @@ pub fn update_all_vehicles(vehicles: &mut [Vehicle], safety_distance: i32) {
             false
         });
 
-        // Only commit if no overlap
         if !creates_overlap {
             vehicles[i] = temp_vehicle;
-            moved_this_frame.insert(i);
+            _moved_this_frame.insert(i);
         } else {
-            // Don't move, set velocity to 0
             vehicles[i].velocity = 0;
         }
     }
 
-    // Step 3: Statistics
+    // Step 3: Detect close calls with ALL conditions enforced
     detect_close_calls(vehicles, safety_distance);
 }

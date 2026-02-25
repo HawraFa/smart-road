@@ -51,11 +51,12 @@ fn show_statistics_window(
         let max_time = times.iter().cloned().reduce(f64::max).unwrap_or(0.0);
         let min_time = times.iter().cloned().reduce(f64::min).unwrap_or(0.0);
 
+        // In show_statistics_window:
         let close_calls: u32 = passed_vehicles
             .iter()
             .map(|v| v.close_call_count)
             .sum::<u32>()
-            / 2;
+            / 2;  
 
         let stats = [
             format!("=== Simulation Statistics ==="),

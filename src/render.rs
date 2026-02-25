@@ -136,8 +136,8 @@ fn rectangles_overlap(rect1: &Rect, rect2: &Rect) -> bool {
 }
 
 pub fn render_collision_boxes(
-    canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
-    vehicles: &[Vehicle],
+    _canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
+    _vehicles: &[Vehicle],
 ) {
     // This function is deprecated - use render_collision_boxes_with_velocity instead
 }
@@ -148,8 +148,7 @@ fn render_collision_boxes_with_velocity(
     font: &sdl2::ttf::Font,
 ) {
     use crate::intersection::get_vehicle_bbox;
-
-    const NEAR_PADDING: i32 = 8;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     for i in 0..vehicles.len() {
         let vehicle = &vehicles[i];
@@ -162,39 +161,16 @@ fn render_collision_boxes_with_velocity(
         let bbox_width = (bbox.right - bbox.left) as u32;
         let bbox_height = (bbox.bottom - bbox.top) as u32;
 
-        let mut box_color = Color::RGB(0, 255, 0);
-        let mut min_separation = i32::MAX;
-
-        if vehicle.is_in_collision {
-            box_color = Color::RGB(255, 0, 0);
-            min_separation = 0;
+        // ✅ ONLY RED if close call detected, otherwise GREEN
+        let box_color = if vehicle.is_in_collision {
+            Color::RGB(255, 0, 0) // RED for close call only
         } else {
-            for j in 0..vehicles.len() {
-                if i == j {
-                    continue;
-                }
-                
-                let other = &vehicles[j];
-                if other.state == crate::vehicle::VehicleState::Exited {
-                    continue;
-                }
-
-                let other_bbox = get_vehicle_bbox(other);
-                let separation = bbox.separation(&other_bbox);
-                
-                if separation < min_separation {
-                    min_separation = separation;
-                }
-
-                if separation <= NEAR_PADDING && separation > 0 {
-                    box_color = Color::RGB(255, 165, 0);
-                }
-            }
-        }
+            Color::RGB(0, 255, 0) // GREEN otherwise
+        };
 
         let scale_height = 4u32;
         let max_distance = 100;
-        let scale_ratio = (min_separation.min(max_distance) as f32 / max_distance as f32).min(1.0).max(0.0);
+        let scale_ratio = (max_distance as f32).min(1.0).max(0.0);
         let scale_filled = (bbox_width as f32 * scale_ratio) as u32;
         
         let scale_x = bbox.left;
@@ -203,14 +179,7 @@ fn render_collision_boxes_with_velocity(
         canvas.set_draw_color(Color::RGB(40, 40, 40));
         canvas.fill_rect(Rect::new(scale_x, scale_y, bbox_width, scale_height)).ok();
         
-        let scale_color = if scale_ratio > 0.5 {
-            Color::RGB(0, 255, 0)
-        } else if scale_ratio > 0.2 {
-            Color::RGB(255, 165, 0)
-        } else {
-            Color::RGB(255, 0, 0)
-        };
-        canvas.set_draw_color(scale_color);
+        canvas.set_draw_color(Color::RGB(0, 255, 0));
         if scale_filled > 0 {
             canvas.fill_rect(Rect::new(scale_x, scale_y, scale_filled, scale_height)).ok();
         }
@@ -219,7 +188,28 @@ fn render_collision_boxes_with_velocity(
         canvas.set_draw_color(box_color);
         canvas.draw_rect(bbox_rect).ok();
 
-        // Render velocity text above the bounding box using the font parameter
+        // ✅ FLASHING RED BORDER ONLY when close call happens
+        if vehicle.is_in_collision {
+            let flash_color = if (SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_millis() / 200) % 2 == 0 
+            {
+                Color::RGB(255, 0, 0) // Bright red
+            } else {
+                Color::RGB(200, 0, 0) // Darker red
+            };
+            
+            canvas.set_draw_color(flash_color);
+            canvas.fill_rect(Rect::new(
+                bbox.left - 3,
+                bbox.top + scale_height as i32 - 3,
+                bbox_width + 6,
+                bbox_height + 6,
+            )).ok();
+        }
+
+        // Render velocity text
         let vel_text = format!("{}", vehicle.velocity);
         let texture_creator = canvas.texture_creator();
         if let Ok(surface) = font.render(&vel_text).blended(Color::RGB(255, 255, 255)) {

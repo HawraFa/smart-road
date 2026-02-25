@@ -17,7 +17,7 @@ pub struct Vehicle {
     pub close_call_count: u32,
     pub is_in_collision: bool,
     pub collision_partner_ids: std::collections::HashSet<usize>,
-    pub close_call_partners: std::collections::HashSet<usize>,
+    pub close_call_partners: std::collections::HashSet<u32>,
     pub in_intersection: bool,
 }
 
