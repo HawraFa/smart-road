@@ -52,7 +52,6 @@ fn show_statistics_window(
         let max_time = times.iter().cloned().reduce(f64::max).unwrap_or(0.0);
         let min_time = times.iter().cloned().reduce(f64::min).unwrap_or(0.0);
 
-        // ✅ FIXED: Count close calls from BOTH passed AND active vehicles
         let close_calls: u32 = passed_vehicles
             .iter()
             .chain(active_vehicles.iter())
@@ -138,11 +137,6 @@ fn main() {
         .or_else(|_| texture_creator.load_texture("assets/car_right.png"))
         .expect("Failed to load car_right sprite");
 
-    let bush_texture = texture_creator
-        .load_texture("src/assets/bush.png")
-        .or_else(|_| texture_creator.load_texture("assets/bush.png"))
-        .ok();
-
     let city_texture = texture_creator
         .load_texture("src/assets/city.png")
         .or_else(|_| texture_creator.load_texture("assets/city.png"))
@@ -151,11 +145,6 @@ fn main() {
     let city2_texture = texture_creator
         .load_texture("src/assets/city2.png")
         .or_else(|_| texture_creator.load_texture("assets/city2.png"))
-        .ok();
-
-    let green_land_texture = texture_creator
-        .load_texture("src/assets/green_land.png")
-        .or_else(|_| texture_creator.load_texture("assets/green_land.png"))
         .ok();
 
     let mut passed_vehicles: Vec<Vehicle> = Vec::new();
@@ -211,7 +200,6 @@ fn main() {
                     let old_multiplier = SPEED_MULTIPLIER;
                     SPEED_MULTIPLIER = if SPEED_MULTIPLIER == 1.0 { 2.0 } else { 1.0 };
                     let scale = SPEED_MULTIPLIER / old_multiplier;
-                    // Scale all existing vehicle velocities to match new multiplier
                     for v in vehicles.iter_mut() {
                         if v.velocity > 0 {
                             v.velocity = (v.velocity as f32 * scale).round() as i32;
@@ -260,8 +248,6 @@ fn main() {
         render::render_intersection_with_landscape(
             &mut canvas,
             Some(&font),
-            bush_texture.as_ref(),
-            bush_texture.as_ref(),
             city_texture.as_ref(),
             city2_texture.as_ref(),
         );
@@ -271,7 +257,7 @@ fn main() {
         for (index, vehicle) in vehicles.iter_mut().enumerate() {
             let currently_in_intersection = is_in_intersection(vehicle);
 
-            if !vehicle.in_intersection && currently_in_intersection {
+            if (!vehicle.in_intersection && currently_in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -281,7 +267,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = true;
-            } else if vehicle.in_intersection && !currently_in_intersection {
+            } else if (vehicle.in_intersection && !currently_in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -291,7 +277,7 @@ fn main() {
                     }
                 }
                 vehicle.in_intersection = false;
-            } else if vehicle.in_intersection {
+            } else if (vehicle.in_intersection) {
                 unsafe {
                     if DEBUG_MODE {
                         println!(
@@ -330,47 +316,19 @@ fn main() {
         let elapsed = frame_start.elapsed();
         let elapsed_ms = elapsed.as_millis() as u32;
 
-        if elapsed_ms < FRAME_DURATION {
+        if (elapsed_ms < FRAME_DURATION) {
             let sleep_time = FRAME_DURATION - elapsed_ms;
             std::thread::sleep(std::time::Duration::from_millis(sleep_time as u64));
         }
     }
 }
 
-fn render_velocity_bar(canvas: &mut sdl2::render::Canvas<sdl2::video::Window>, vehicle: &Vehicle) {
-    use sdl2::pixels::Color;
-    use sdl2::rect::Rect;
-    let x = vehicle.x - 15;
-    let y = vehicle.y - 30;
-    let width = 30;
-    let height = 4;
-
-    canvas.set_draw_color(Color::RGB(50, 50, 50));
-    canvas.fill_rect(Rect::new(x, y, width, height)).ok();
-
-    let (color, bar_width) = match vehicle.velocity {
-        0 => (Color::RGB(255, 0, 0), 0),
-        1..=2 => (Color::RGB(255, 165, 0), width / 4),
-        3 => (Color::RGB(255, 255, 0), width * 3 / 4),
-        4.. => (Color::RGB(0, 255, 0), width),
-        _ => (Color::RGB(128, 128, 128), 0),
-    };
-
-    if bar_width > 0 {
-        canvas.set_draw_color(color);
-        canvas.fill_rect(Rect::new(x, y, bar_width, height)).ok();
-    }
-
-    canvas.set_draw_color(Color::RGB(200, 200, 200));
-    canvas.draw_rect(Rect::new(x, y, width, height)).ok();
-}
 #[test]
 fn test_collision_detection() {
     use crate::intersection::detect_close_calls;
     let mut vehicles = Vec::new();
 
     vehicles.push(Vehicle::new(400, 100, 'n', 's', 0));
-
     vehicles.push(Vehicle::new(400, 500, 's', 'n', 0));
 
     for _ in 0..100 {
@@ -382,7 +340,7 @@ fn test_collision_detection() {
         let distance = ((vehicles[0].y - vehicles[1].y) as f32).abs();
         println!("Distance: {}", distance);
 
-        if distance <= 20.0 {
+        if (distance <= 20.0) {
             assert!(vehicles[0].is_in_collision);
             assert!(vehicles[1].is_in_collision);
             println!("Collision detected at distance: {}", distance);
@@ -392,6 +350,7 @@ fn test_collision_detection() {
 
     panic!("Collision not detected");
 }
+
 #[test]
 fn test_collision_detection_2() {
     use crate::intersection::detect_close_calls;

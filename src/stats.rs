@@ -2,6 +2,9 @@ use crate::DEBUG_MODE;
 use crate::Vehicle;
 use crate::intersection::is_in_intersection;
 
+// Currently empty - all stats logic is handled in main.rs
+// This module can be used for future statistics utilities
+
 pub fn log_close_call(vehicle1: &Vehicle, vehicle2: &Vehicle, distance: f32) {
     if unsafe { DEBUG_MODE } {
 

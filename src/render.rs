@@ -150,9 +150,7 @@ fn render_collision_boxes_with_velocity(
     use crate::intersection::get_vehicle_bbox;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    for i in 0..vehicles.len() {
-        let vehicle = &vehicles[i];
-        
+    for vehicle in vehicles {
         if vehicle.state == crate::vehicle::VehicleState::Exited {
             continue;
         }
@@ -161,11 +159,10 @@ fn render_collision_boxes_with_velocity(
         let bbox_width = (bbox.right - bbox.left) as u32;
         let bbox_height = (bbox.bottom - bbox.top) as u32;
 
-        // ✅ ONLY RED if close call detected, otherwise GREEN
         let box_color = if vehicle.is_in_collision {
-            Color::RGB(255, 0, 0) // RED for close call only
+            Color::RGB(255, 0, 0)
         } else {
-            Color::RGB(0, 255, 0) // GREEN otherwise
+            Color::RGB(0, 255, 0)
         };
 
         let scale_height = 4u32;
@@ -188,16 +185,15 @@ fn render_collision_boxes_with_velocity(
         canvas.set_draw_color(box_color);
         canvas.draw_rect(bbox_rect).ok();
 
-        // ✅ FLASHING RED BORDER ONLY when close call happens
         if vehicle.is_in_collision {
             let flash_color = if (SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
                 .as_millis() / 200) % 2 == 0 
             {
-                Color::RGB(255, 0, 0) // Bright red
+                Color::RGB(255, 0, 0)
             } else {
-                Color::RGB(200, 0, 0) // Darker red
+                Color::RGB(200, 0, 0)
             };
             
             canvas.set_draw_color(flash_color);
@@ -209,7 +205,6 @@ fn render_collision_boxes_with_velocity(
             )).ok();
         }
 
-        // Render velocity text
         let vel_text = format!("{}", vehicle.velocity);
         let texture_creator = canvas.texture_creator();
         if let Ok(surface) = font.render(&vel_text).blended(Color::RGB(255, 255, 255)) {
@@ -366,19 +361,11 @@ pub fn render_intersection(canvas: &mut Canvas<sdl2::video::Window>, font: Optio
     canvas
         .fill_rect(Rect::new(490, 210, stop_line_thickness, road_width))
         .unwrap();
-
-    canvas.set_draw_color(Color::RGB(60, 60, 60)); 
-
-    if let Some(_font) = font {
-        
-    }
 }
 
 pub fn render_intersection_with_landscape(
     canvas: &mut Canvas<sdl2::video::Window>,
     font: Option<&Font>,
-    bush_texture: Option<&Texture>,
-    _tree_texture: Option<&Texture>,
     city_texture: Option<&Texture>,
     city2_texture: Option<&Texture>,
 ) {
@@ -405,69 +392,13 @@ pub fn render_intersection_with_landscape(
     if let Some(city_tex) = city_texture {
         let _ = canvas.copy(city_tex, None, Rect::new(490, 390, 310, 210));
     }
-
-    let bush_texture = match bush_texture {
-        Some(tex) => tex,
-        None => return,
-    };
-
-    let flower_size = 12;
-    let flower_spacing = 18;
-    let road_width = 180;
-    let lane_w = road_width / 6;
-    let pavement_w = 12;
-
-    let x_pavement_center = 310 + 3 * lane_w;
-    let y_pavement_center = 210 + 3 * lane_w;
-
-    for y in (10..190).step_by(flower_spacing) {
-        let dst = Rect::new(
-            x_pavement_center - (flower_size / 2),
-            y + (pavement_w / 2) - (flower_size / 2),
-            flower_size as u32,
-            flower_size as u32,
-        );
-        let _ = canvas.copy(bush_texture, None, dst);
-    }
-
-    for y in (410..590).step_by(flower_spacing) {
-        let dst = Rect::new(
-            x_pavement_center - (flower_size / 2),
-            y + (pavement_w / 2) - (flower_size / 2),
-            flower_size as u32,
-            flower_size as u32,
-        );
-        let _ = canvas.copy(bush_texture, None, dst);
-    }
-
-    for x in (10..290).step_by(flower_spacing) {
-        let dst = Rect::new(
-            x + (pavement_w / 2) - (flower_size / 2),
-            y_pavement_center - (flower_size / 2),
-            flower_size as u32,
-            flower_size as u32,
-        );
-        let _ = canvas.copy(bush_texture, None, dst);
-    }
-
-    for x in (510..790).step_by(flower_spacing) {
-        let dst = Rect::new(
-            x + (pavement_w / 2) - (flower_size / 2),
-            y_pavement_center - (flower_size / 2),
-            flower_size as u32,
-            flower_size as u32,
-        );
-        let _ = canvas.copy(bush_texture, None, dst);
-    }
 }
 
 pub fn render_beautiful_landscape(
     canvas: &mut Canvas<sdl2::video::Window>,
     font: Option<&Font>,
-    flower_texture: &Texture,
-    trees_texture: &Texture,
     city_texture: Option<&Texture>,
     city2_texture: Option<&Texture>,
 ) {
-    render_intersection_with_landscape(canvas, font, Some(flower_texture), Some(trees_texture), city_texture, city2_texture);
+    render_intersection_with_landscape(canvas, font, city_texture, city2_texture);
 }
