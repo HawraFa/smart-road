@@ -7,16 +7,12 @@ pub struct Vehicle {
     pub direction: char,
     pub velocity: i32,
     pub state: VehicleState,
-    pub distance: f32,
-    pub time: u32,
     pub velocity_history: Vec<i32>,
     pub current_movement_direction: char,
-    pub wait_time: u32,
     pub intersection_entry_time: Option<std::time::Instant>,
     pub crossing_duration: Option<std::time::Duration>,
     pub close_call_count: u32,
     pub is_in_collision: bool,
-    pub collision_partner_ids: std::collections::HashSet<usize>,
     pub close_call_partners: std::collections::HashSet<u32>,
     pub in_intersection: bool,
 }
@@ -45,8 +41,6 @@ impl Vehicle {
                 direction,
                 velocity,
                 state: VehicleState::Approaching,
-                distance: 0.0,
-                time: 0,
                 velocity_history: Vec::new(),
                 current_movement_direction: match direction {
                     'n' => 's',
@@ -55,12 +49,10 @@ impl Vehicle {
                     'w' => 'e',
                     _ => direction,
                 },
-                wait_time: 0,
                 intersection_entry_time: None,
                 crossing_duration: None,
                 close_call_count: 0,
                 is_in_collision: false,
-                collision_partner_ids: std::collections::HashSet::new(),
                 close_call_partners: std::collections::HashSet::new(),
                 in_intersection: false,
             }
@@ -104,17 +96,6 @@ impl Vehicle {
                 self.exit_intersection();
             }
             VehicleState::Exited => {}
-        }
-
-        if self.state != VehicleState::Exited {
-            let dx = (self.x - old_x) as f32;
-            let dy = (self.y - old_y) as f32;
-            self.distance += (dx * dx + dy * dy).sqrt();
-            self.time += 1;
-        }
-
-        if self.state == VehicleState::WaitingAtIntersection {
-            self.wait_time += 1;
         }
 
         if self.state == VehicleState::InIntersection {

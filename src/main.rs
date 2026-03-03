@@ -8,111 +8,9 @@ use events::{handle_events, random_spawn_enabled, spawn_random_vehicle};
 use rand::Rng;
 use sdl2::image::InitFlag;
 use sdl2::pixels::Color;
-use sdl2::rect::Rect;
-use sdl2::render::TextureQuery;
-use sdl2::ttf::Sdl2TtfContext;
 use vehicle::{update_all_vehicles, Vehicle};
 static mut DEBUG_MODE: bool = false;
 static mut SPEED_MULTIPLIER: f32 = 1.0;
-pub static mut FONT: Option<*const sdl2::ttf::Font> = None;
-
-fn show_statistics_window(
-    canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
-    event_pump: &mut sdl2::EventPump,
-    passed_vehicles: &[Vehicle],
-    _safety_distance: i32,
-    ttf_context: &Sdl2TtfContext,
-    active_vehicles: &[Vehicle],
-) {
-    use sdl2::event::Event;
-    use sdl2::keyboard::Keycode;
-    let font = ttf_context
-        .load_font("src/assets/font.ttf", 24)
-        .or_else(|_| ttf_context.load_font("assets/font.ttf", 24))
-        .or_else(|_| ttf_context.load_font("font.ttf", 24))
-        .expect("Failed to load font");
-
-    'stats: loop {
-        canvas.set_draw_color(Color::RGB(30, 30, 30));
-        canvas.clear();
-
-        let max_count = passed_vehicles.len();
-
-        // Collect ALL velocity history entries from passed AND active vehicles
-        let all_vehicles: Vec<&Vehicle> = passed_vehicles.iter().chain(active_vehicles.iter()).collect();
-
-        // Compute global fastest and slowest from per-vehicle velocity histories
-        let mut global_max: Option<i32> = None;
-        let mut global_min: Option<i32> = None;
-
-        for v in &all_vehicles {
-            if v.velocity_history.is_empty() {
-                continue;
-            }
-            let v_max = *v.velocity_history.iter().max().unwrap();
-            let v_min = *v.velocity_history.iter().min().unwrap();
-
-            global_max = Some(global_max.map_or(v_max, |cur: i32| cur.max(v_max)));
-            global_min = Some(global_min.map_or(v_min, |cur: i32| cur.min(v_min)));
-        }
-
-        let max_velocity = global_max.unwrap_or(0);
-        let min_velocity = global_min.unwrap_or(0);
-
-        let times: Vec<f64> = passed_vehicles
-            .iter()
-            .filter_map(|v| v.crossing_duration.map(|d| d.as_secs_f64()))
-            .collect();
-        let max_time = times.iter().cloned().reduce(f64::max).unwrap_or(0.0);
-        let min_time = times.iter().cloned().reduce(f64::min).unwrap_or(0.0);
-
-        let close_calls: u32 = passed_vehicles
-            .iter()
-            .chain(active_vehicles.iter())
-            .map(|v| v.close_call_count)
-            .sum::<u32>()
-            / 2;
-
-        let stats = [
-            format!("=== Simulation Statistics ==="),
-            format!("Vehicles passed: {}", max_count),
-            format!("Fastest speed: {} units/frame", max_velocity),
-            format!("Slowest speed: {} units/frame", min_velocity),
-            format!("Max intersection time: {:.2} s", max_time),
-            format!("Min intersection time: {:.2} s", min_time),
-            format!("Close calls: {}", close_calls),
-            format!("Press Esc or close window to exit."),
-        ];
-
-        let mut y = 60;
-        for line in &stats {
-            let surface = font
-                .render(line)
-                .blended(Color::RGB(255, 255, 255))
-                .unwrap();
-            let texture_creator = canvas.texture_creator();
-            let texture = texture_creator
-                .create_texture_from_surface(&surface)
-                .unwrap();
-            let TextureQuery { width, height, .. } = texture.query();
-            let target = Rect::new(60, y, width, height);
-            canvas.copy(&texture, None, Some(target)).ok();
-            y += 40;
-        }
-        canvas.present();
-
-        for event in event_pump.wait_iter() {
-            match event {
-                Event::Quit { .. }
-                | Event::KeyDown {
-                    keycode: Some(Keycode::Escape),
-                    ..
-                } => break 'stats,
-                _ => {}
-            }
-        }
-    }
-}
 
 fn main() {
     let sdl_context = sdl2::init().unwrap();
@@ -170,14 +68,6 @@ fn main() {
         .or_else(|_| ttf_context.load_font("assets/font.ttf", 12))
         .expect("Failed to load font");
 
-    println!("=== CONTROLS ===");
-    println!("Arrow Keys: Spawn vehicles from specific directions");
-    println!("R: Toggle continuous random spawning");
-    println!("D: Toggle debug visualization");
-    println!("S: Toggle speed multiplier (1x / 2x)");
-    println!("ESC: Exit and show statistics");
-    println!("================");
-
     let mut last_spawn = std::time::Instant::now();
 
     const TARGET_FPS: u32 = 30;
@@ -197,10 +87,6 @@ fn main() {
             {
                 unsafe {
                     DEBUG_MODE = !DEBUG_MODE;
-                    println!(
-                        "Debug visualization: {}",
-                        if DEBUG_MODE { "ON" } else { "OFF" }
-                    );
                 }
                 continue;
             }
@@ -222,10 +108,6 @@ fn main() {
                             }
                         }
                     }
-                    println!(
-                        "Game speed: {}x",
-                        SPEED_MULTIPLIER
-                    );
                 }
                 continue;
             }
@@ -237,7 +119,7 @@ fn main() {
         }
 
         if exit_requested {
-            show_statistics_window(
+            stats::show_statistics_window(
                 &mut canvas,
                 &mut event_pump,
                 &passed_vehicles,
@@ -271,35 +153,10 @@ fn main() {
         for (index, vehicle) in vehicles.iter_mut().enumerate() {
             let currently_in_intersection = is_in_intersection(vehicle);
 
-            if (!vehicle.in_intersection && currently_in_intersection) {
-                unsafe {
-                    if DEBUG_MODE {
-                        println!(
-                            "Vehicle {} entered intersection at ({}, {})",
-                            index, vehicle.x, vehicle.y
-                        );
-                    }
-                }
+            if !vehicle.in_intersection && currently_in_intersection {
                 vehicle.in_intersection = true;
-            } else if (vehicle.in_intersection && !currently_in_intersection) {
-                unsafe {
-                    if DEBUG_MODE {
-                        println!(
-                            "Vehicle {} exited intersection at ({}, {})",
-                            index, vehicle.x, vehicle.y
-                        );
-                    }
-                }
+            } else if vehicle.in_intersection && !currently_in_intersection {
                 vehicle.in_intersection = false;
-            } else if (vehicle.in_intersection) {
-                unsafe {
-                    if DEBUG_MODE {
-                        println!(
-                            "Vehicle {} in intersection at ({}, {})",
-                            index, vehicle.x, vehicle.y
-                        );
-                    }
-                }
             }
         }
 
@@ -339,7 +196,7 @@ fn main() {
 
 #[test]
 fn test_collision_detection() {
-    use crate::intersection::detect_close_calls;
+    use crate::stats::detect_close_calls;
     let mut vehicles = Vec::new();
 
     vehicles.push(Vehicle::new(400, 100, 'n', 's', 0));
@@ -352,12 +209,10 @@ fn test_collision_detection() {
         detect_close_calls(&mut vehicles, 60);
 
         let distance = ((vehicles[0].y - vehicles[1].y) as f32).abs();
-        println!("Distance: {}", distance);
 
         if (distance <= 20.0) {
             assert!(vehicles[0].is_in_collision);
             assert!(vehicles[1].is_in_collision);
-            println!("Collision detected at distance: {}", distance);
             return;
         }
     }
@@ -367,7 +222,7 @@ fn test_collision_detection() {
 
 #[test]
 fn test_collision_detection_2() {
-    use crate::intersection::detect_close_calls;
+    use crate::stats::detect_close_calls;
     let mut vehicle1 = Vehicle::new(400, 300, 's', 'l', 5);
     let mut vehicle2 = Vehicle::new(400, 500, 'n', 'l', 5);
     vehicle1.direction = 's';
