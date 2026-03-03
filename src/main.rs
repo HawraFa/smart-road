@@ -1,7 +1,9 @@
 mod events;
 mod intersection;
 mod render;
+mod routes;
 mod stats;
+mod traffic;
 mod vehicle;
 use crate::intersection::is_in_intersection;
 use events::{handle_events, random_spawn_enabled, spawn_random_vehicle};
