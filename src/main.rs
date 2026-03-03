@@ -38,12 +38,26 @@ fn show_statistics_window(
 
         let max_count = passed_vehicles.len();
 
-        let mut all_speeds = Vec::new();
-        for v in passed_vehicles {
-            all_speeds.extend(&v.velocity_history);
+        // Collect ALL velocity history entries from passed AND active vehicles
+        let all_vehicles: Vec<&Vehicle> = passed_vehicles.iter().chain(active_vehicles.iter()).collect();
+
+        // Compute global fastest and slowest from per-vehicle velocity histories
+        let mut global_max: Option<i32> = None;
+        let mut global_min: Option<i32> = None;
+
+        for v in &all_vehicles {
+            if v.velocity_history.is_empty() {
+                continue;
+            }
+            let v_max = *v.velocity_history.iter().max().unwrap();
+            let v_min = *v.velocity_history.iter().min().unwrap();
+
+            global_max = Some(global_max.map_or(v_max, |cur: i32| cur.max(v_max)));
+            global_min = Some(global_min.map_or(v_min, |cur: i32| cur.min(v_min)));
         }
-        let max_velocity = *all_speeds.iter().max().unwrap_or(&0);
-        let min_velocity = *all_speeds.iter().min().unwrap_or(&0);
+
+        let max_velocity = global_max.unwrap_or(0);
+        let min_velocity = global_min.unwrap_or(0);
 
         let times: Vec<f64> = passed_vehicles
             .iter()

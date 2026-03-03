@@ -47,7 +47,7 @@ impl Vehicle {
                 state: VehicleState::Approaching,
                 distance: 0.0,
                 time: 0,
-                velocity_history: vec![velocity],
+                velocity_history: Vec::new(),
                 current_movement_direction: match direction {
                     'n' => 's',
                     's' => 'n',

@@ -213,14 +213,12 @@ pub fn auto_adjust_velocity(
         if vehicle.velocity <= 0 {
             vehicle.velocity = min_speed.max(1);
         }
-        vehicle.velocity_history.push(vehicle.velocity);
         return;
     }
 
     // Approaching vehicles: check reservation gate
     if near_stop_line(vehicle) && !can_enter_intersection(vehicle, vehicles) {
         vehicle.velocity = 0;
-        vehicle.velocity_history.push(0);
         return;
     }
 
@@ -265,8 +263,6 @@ pub fn auto_adjust_velocity(
         // No car ahead: free to accelerate to max
         vehicle.velocity = max_speed;
     }
-    
-    vehicle.velocity_history.push(vehicle.velocity);
 }
 
 fn are_bidirectional(dir1: char, dir2: char) -> bool {
@@ -511,6 +507,13 @@ pub fn update_all_vehicles(vehicles: &mut [Vehicle], safety_distance: i32) {
         }
     }
 
-    // Step 3: Detect close calls with ALL conditions enforced
+    // Step 3: Record velocity history ONCE per frame, after all adjustments
+    for i in 0..vehicles.len() {
+        if vehicles[i].state != VehicleState::Exited {
+            vehicles[i].velocity_history.push(vehicles[i].velocity);
+        }
+    }
+
+    // Step 4: Detect close calls with ALL conditions enforced
     detect_close_calls(vehicles, safety_distance);
 }
