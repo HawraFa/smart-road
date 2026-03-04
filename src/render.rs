@@ -5,45 +5,6 @@ use sdl2::render::{Canvas, Texture};
 use sdl2::ttf::Font;
 const CAR_SIZE: i32 = 50;
 
-pub fn render_vehicles(
-    canvas: &mut Canvas<sdl2::video::Window>,
-    vehicles: &[Vehicle],
-    car_up_texture: &Texture,
-    car_down_texture: &Texture,
-    car_left_texture: &Texture,
-    car_right_texture: &Texture,
-    is_debug_mode: bool,
-) {
-    if is_debug_mode {
-        render_collision_boxes(canvas, vehicles);
-    }
-    
-    unsafe {
-        if crate::DEBUG_MODE {
-            render_safety_indicators(canvas, vehicles);
-        }
-    }
-
-    for vehicle in vehicles {
-        let texture = match vehicle.get_current_movement_direction() {
-            'n' => car_up_texture,    
-            's' => car_down_texture,  
-            'e' => car_right_texture, 
-            'w' => car_left_texture,  
-            _ => car_down_texture,    
-        };
-
-        let half = CAR_SIZE / 2;
-        let dst = Rect::new(
-            vehicle.x - half,
-            vehicle.y - half,
-            CAR_SIZE as u32,
-            CAR_SIZE as u32,
-        );
-        canvas.copy(texture, None, dst).unwrap();
-    }
-}
-
 pub fn render_vehicles_with_velocity(
     canvas: &mut Canvas<sdl2::video::Window>,
     vehicles: &[Vehicle],
@@ -112,7 +73,7 @@ fn render_velocity_indicator(
     canvas.fill_rect(Rect::new(x, y, width, height)).ok();
 
     let (color, bar_width) = match vehicle.velocity {
-        0 => (Color::RGB(255, 0, 0), 0),               
+        0 => (Color::RGB(128, 128, 128), 0),               
         1..=2 => (Color::RGB(255, 165, 0), width / 4), 
         3 => (Color::RGB(255, 255, 0), width / 2),     
         4.. => (Color::RGB(0, 255, 0), width),         
@@ -133,13 +94,6 @@ fn rectangles_overlap(rect1: &Rect, rect2: &Rect) -> bool {
         && rect1.left() < rect2.right()
         && rect1.bottom() > rect2.top()
         && rect1.top() < rect2.bottom()
-}
-
-pub fn render_collision_boxes(
-    _canvas: &mut sdl2::render::Canvas<sdl2::video::Window>,
-    _vehicles: &[Vehicle],
-) {
-    // This function is deprecated - use render_collision_boxes_with_velocity instead
 }
 
 fn render_collision_boxes_with_velocity(

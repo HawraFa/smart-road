@@ -120,7 +120,6 @@ fn is_horizontal_direction(dir: char) -> bool {
 }
 
 pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
-    // Track which pairs were in close call LAST frame
     let previous_pairs: std::collections::HashSet<(u32, u32)> = vehicles
         .iter()
         .flat_map(|v| {
@@ -134,7 +133,6 @@ pub fn detect_close_calls(vehicles: &mut [Vehicle], safety_distance: i32) {
         })
         .collect();
 
-    // Clear current close call tracking
     for vehicle in vehicles.iter_mut() {
         vehicle.is_in_collision = false;
         vehicle.close_call_partners.clear();

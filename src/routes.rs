@@ -62,7 +62,6 @@ pub fn approach_intersection(vehicle: &mut Vehicle) {
 
 pub fn navigate_intersection(vehicle: &mut Vehicle) {
     match (vehicle.direction, vehicle.route, vehicle.x, vehicle.y) {
-        // North approach, right turn
         ('n', 'r', _x, y) if y >= 225 && _x > 50 => {
             vehicle.current_movement_direction = 'w';
             vehicle.y = gradual_move(vehicle.y, 225, vehicle.velocity);
@@ -78,7 +77,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 225;
             vehicle.state = VehicleState::Exiting;
         }
-        // North, straight
         ('n', 's', _x, y) if y < 550 => {
             vehicle.y = (550).min(vehicle.y + vehicle.velocity);
             vehicle.x = 355;
@@ -90,7 +88,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 550;
             vehicle.state = VehicleState::Exiting;
         }
-        // North, left turn
         ('n', 'l', _x, y) if y < 315 => {
             vehicle.y = (315).min(vehicle.y + vehicle.velocity);
             if vehicle.y == 315 {
@@ -110,7 +107,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 315;
             vehicle.state = VehicleState::Exiting;
         }
-        // South, right turn
         ('s', 'r', _x, y) if y > 375 => {
             vehicle.y = (375).max(vehicle.y - vehicle.velocity);
             if vehicle.y == 375 {
@@ -131,7 +127,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 375;
             vehicle.state = VehicleState::Exiting;
         }
-        // South, straight
         ('s', 's', _x, y) if y > 50 => {
             vehicle.y = (50).max(vehicle.y - vehicle.velocity);
             vehicle.x = 445;
@@ -143,7 +138,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 50;
             vehicle.state = VehicleState::Exiting;
         }
-        // South, left turn
         ('s', 'l', _x, y) if y > 285 => {
             vehicle.y = (285).max(vehicle.y - vehicle.velocity);
             if vehicle.y == 285 {
@@ -163,7 +157,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 285;
             vehicle.state = VehicleState::Exiting;
         }
-        // West, left turn
         ('w', 'l', x, _y) if x < 415 => {
             vehicle.x = (415).min(vehicle.x + vehicle.velocity);
             if vehicle.x == 415 {
@@ -183,7 +176,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 50;
             vehicle.state = VehicleState::Exiting;
         }
-        // West, straight
         ('w', 's', x, _y) if x < 750 => {
             vehicle.x = (750).min(vehicle.x + vehicle.velocity);
             vehicle.y = 345;
@@ -195,7 +187,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 345;
             vehicle.state = VehicleState::Exiting;
         }
-        // West, right turn
         ('w', 'r', x, _y) if x < 325 => {
             vehicle.x = (325).min(vehicle.x + vehicle.velocity);
             if vehicle.x == 325 {
@@ -215,7 +206,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 550;
             vehicle.state = VehicleState::Exiting;
         }
-        // East, left turn
         ('e', 'l', x, _y) if x > 385 => {
             vehicle.x = (385).max(vehicle.x - vehicle.velocity);
             if vehicle.x == 385 {
@@ -235,7 +225,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 550;
             vehicle.state = VehicleState::Exiting;
         }
-        // East, straight
         ('e', 's', x, _y) if x > 50 => {
             vehicle.x = (50).max(vehicle.x - vehicle.velocity);
             vehicle.y = 255;
@@ -247,7 +236,6 @@ pub fn navigate_intersection(vehicle: &mut Vehicle) {
             vehicle.y = 255;
             vehicle.state = VehicleState::Exiting;
         }
-        // East, right turn
         ('e', 'r', x, _y) if x > 475 => {
             vehicle.x = (475).max(vehicle.x - vehicle.velocity);
             if vehicle.x == 475 {
